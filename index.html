@@ -1114,6 +1114,7 @@
     .card-grid, .team-section-grid { grid-template-columns: 1fr; }
     .panel-card { overflow-x: auto; min-width: 0; }
   }
+  .lim-age { margin-left: auto; padding-left: 6px; font-size: 9px; font-weight: 500; color: var(--text-muted); }
 
   /* 깃허브 지휘 앱: 열쇠 입력 화면 */
   .gh-key { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 16px; background: rgba(10, 14, 17, 0.82); }
@@ -2456,10 +2457,20 @@ renderTopbar = function () {
     ? `<span class="lim-row" title="${escHtml(label + " 사용 " + v + "%" + (reset ? ", 초기화 " + reset : ""))}"><span class="lim-k">${label}</span><span class="lim-track"><span class="lim-fill ${lvl(+v)}" style="width:${Math.max(0, Math.min(100, +v))}%"></span></span><span class="lim-v">${escHtml(String(v))}%</span></span>`
     : `<span class="lim-row"><span class="lim-k">${label}</span><span class="lim-track"></span><span class="lim-v">—</span></span>`;
   const card = (color, name, o, extra) => `<span class="lim-card" title="${escHtml((o.source || "") + " " + (o.recordedAt || "") + " 기준")}">
-      <span class="lim-name"><span class="dot-mini" style="background:${color}"></span>${name}</span>
+      <span class="lim-name"><span class="dot-mini" style="background:${color}"></span>${name}<span class="lim-age">${escHtml(o.ageShort || "")}</span></span>
       ${extra ?? (bar("5h", o.fiveHour, o.resets5h) + bar("주", o.week, o.resetsWeek))}
     </span>`;
-  const c = p.claude || {}, x = p.codex || {}, a = p.antigravity || {}, g = p.gemini || {};
+  // 초기화 시각이 지났으면 0%로 본다(새로고침할 때마다 지금 시각 기준으로 다시 계산)
+  const passed = (iso) => { const t = Date.parse(iso || ""); return !isNaN(t) && Date.now() >= t; };
+  const ago = (iso) => { const t = Date.parse(iso || ""); if (isNaN(t)) return ""; const m = Math.max(0, Math.round((Date.now() - t) / 60000)); return m < 60 ? m + "분 전" : m < 1440 ? Math.round(m / 60) + "시간 전" : Math.round(m / 1440) + "일 전"; };
+  const live = (o) => {
+    const r = { ...o };
+    if (passed(o.resets5hAt)) { r.fiveHour = 0; r.resets5h = "초기화됨"; }
+    if (passed(o.resetsWeekAt)) { r.week = 0; r.resetsWeek = "초기화됨"; }
+    const a = ago(o.recordedAtIso); if (a) { r.recordedAt = (o.recordedAt || "") + " (" + a + ")"; r.ageShort = a; }
+    return r;
+  };
+  const c = live(p.claude || {}), x = live(p.codex || {}), a = live(p.antigravity || {}), g = p.gemini || {};
   document.getElementById("usageStrip").innerHTML =
     card("#f59e0b", "Claude", c) +
     card("#60a5fa", "Codex", x) +
