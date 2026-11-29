@@ -3500,7 +3500,7 @@ const ATTACH_OK = /\.(pdf|xlsx|xls|hwp|hwpx|docx|jpg|jpeg|png)$/i;
 (function addAttachInput() {
   const form = document.getElementById("orderForm"); if (!form || document.getElementById("orderFile")) return;
   const wrap = document.createElement("div"); wrap.className = "o-attach";
-  wrap.innerHTML = `<label class="btn o-attach-btn" for="orderFile">📎 파일 첨부</label><input type="file" id="orderFile" multiple accept=".pdf,.xlsx,.xls,.hwp,.hwpx,.docx,.jpg,.jpeg,.png" hidden><span class="o-attach-list" id="orderFileList">PDF·엑셀·한글·워드·사진, 20MB 이하. 🟡는 휴대폰에서 암호를 걸어 올립니다.</span>`;
+  wrap.innerHTML = `<label class="btn o-attach-btn" for="orderFile">📎 파일 첨부</label><input type="file" id="orderFile" multiple accept=".pdf,.xlsx,.xls,.hwp,.hwpx,.docx,.jpg,.jpeg,.png" hidden><span class="o-attach-list" id="orderFileList">PDF·엑셀·한글·워드·사진, 20MB 이하. 🟡는 파일과 이름 모두 암호를 걸어 올립니다. 지시 글에는 사업명·업체명을 쓰지 마세요.</span>`;
   const opts = form.querySelector(".o-opts"); opts ? opts.before(wrap) : form.appendChild(wrap);
   document.getElementById("orderFile").addEventListener("change", e => {
     const fs = [...e.target.files], bad = fs.filter(f => !ATTACH_OK.test(f.name) || f.size > ATTACH_MAX);
@@ -3521,19 +3521,22 @@ async function attachKey(salt) {
   const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(pass), "PBKDF2", false, ["deriveKey"]);
   return crypto.subtle.deriveKey({ name: "PBKDF2", salt, iterations: 200000, hash: "SHA-256" }, base, { name: "AES-GCM", length: 256 }, false, ["encrypt"]);
 }
-async function encryptFile(buf) {   // 형식: "AIOF1"(5) + salt(16) + iv(12) + 암호문(태그 16 포함)
+async function encryptFile(buf, fileName) {   // 형식 AIOF2: "AIOF2"(5)+salt(16)+iv(12)+암호문. 평문 = 이름 길이(2바이트)+이름(UTF-8)+파일. 원래 이름도 암호 안에 넣는다.
   const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
-  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await attachKey(salt), buf));
-  const out = new Uint8Array(5 + 16 + 12 + ct.length); out.set(new TextEncoder().encode("AIOF1"), 0); out.set(salt, 5); out.set(iv, 21); out.set(ct, 33); return out;
+  const nb = new TextEncoder().encode(fileName || "첨부"); const plain = new Uint8Array(2 + nb.length + buf.length);
+  plain[0] = nb.length >> 8; plain[1] = nb.length & 255; plain.set(nb, 2); plain.set(buf, 2 + nb.length);
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await attachKey(salt), plain));
+  const out = new Uint8Array(5 + 16 + 12 + ct.length); out.set(new TextEncoder().encode("AIOF2"), 0); out.set(salt, 5); out.set(iv, 21); out.set(ct, 33); return out;
 }
 async function uploadOrderAttachments(id, obj) {
   const inp = document.getElementById("orderFile"); const files = inp ? [...inp.files] : []; if (!files.length) return obj;
   const yellow = String(obj.grade || "").startsWith("🟡"); const list = [];
   showToast(`첨부 ${files.length}개를 올리는 중…`);
-  for (const f of files) {
-    const safe = f.name.replace(/[\\/:*?"<>|#%]/g, "_");
+  for (const [i, f] of files.entries()) {
+    // 🟡는 파일 이름도 깃허브에 남기지 않는다(사업명 등). 경로·목록에는 "첨부N"만, 원래 이름은 암호 안에.
+    const safe = yellow ? `첨부${i + 1}` : f.name.replace(/[\\/:*?"<>|#%]/g, "_");
     let data = new Uint8Array(await f.arrayBuffer());
-    if (yellow) data = await encryptFile(data);
+    if (yellow) data = await encryptFile(data, f.name);
     const path = `${ATTACH_DIR}/${id}/${safe}${yellow ? ".enc" : ""}`;
     const res = await fetch("https://api.github.com/repos/" + GH.repo + "/contents/" + ghEnc(path), { method: "PUT",
       headers: { "Authorization": "Bearer " + ghKey(), "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" },
