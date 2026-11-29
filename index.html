@@ -2400,6 +2400,7 @@ startOfficeLife();
 
 /* ===== A-020: 작업 지시함 (저장소 orders/<지시ID>, 쓰기는 캡틴만) ===== */
 const ORDER_STEPS = ["접수 대기", "접수", "진행", "구글 처리 중", "검토 중", "완료"];
+function statusLabel(s) { return s === "구글 처리 중" ? "부사령관 처리 중" : String(s || ""); }
 let orders = [];
 let ordersNote = "";
 function buildOrderView() {
@@ -2483,7 +2484,7 @@ async function respondOrder(id, nextStatus, defaultLabel) {
   try {
     await decisionsDb.collection("orders").doc(id).update(patch);
     if (el) el.value = "";
-    showToast(`${id} → ${nextStatus ? "'" + nextStatus + "' 반영" : "메모 기록"} 완료`);
+    showToast(`${id} → ${nextStatus ? "'" + statusLabel(nextStatus) + "' 반영" : "메모 기록"} 완료`);
   } catch (e) {
     showToast("반영하지 못했습니다. 잠시 뒤 다시 눌러 주세요");
   }
@@ -2556,8 +2557,12 @@ function renderOrders() {
   if (!orders.length) { list.innerHTML = `<div class="panel-card"><div class="s-empty">${escHtml(ordersNote || "남긴 지시가 없습니다. 위에 첫 지시를 적어 보세요.")}</div></div>`; return; }
   list.innerHTML = orders.slice(0, 30).map(o => {
     const id = escHtml(o.id);
-    const idx = ORDER_STEPS.indexOf(o.status);
-    const steps = ORDER_STEPS.map((s, i) => `<span class="o-step ${idx >= 0 && i <= idx ? "on" : ""}">${escHtml(s)}</span>`).join("");
+    // 받는 쪽에 맞는 단계만 보인다: 총사령관은 '진행', 부사령관은 '부사령관 처리 중'(저장값은 기존 '구글 처리 중' 그대로)
+    const toGoogle = String(o.to || "").startsWith("부사령관");
+    const stepList = ["접수 대기", "접수", toGoogle ? "부사령관 처리 중" : "진행", "검토 중", "완료"];
+    const stIdx = { "접수 대기": 0, "접수": 1, "진행": 2, "구글 처리 중": 2, "검토 중": 3, "완료": 4 };
+    const idx = o.status in stIdx ? stIdx[o.status] : -1;
+    const steps = stepList.map((s, i) => `<span class="o-step ${idx >= 0 && i <= idx ? "on" : ""}">${escHtml(s)}</span>`).join("");
     const isGoogle = String(o.to || "").startsWith("부사령관");
     const resumeStatus = isGoogle ? "구글 처리 중" : "진행";
     const opp = oppositeTarget(o.to);
@@ -2598,7 +2603,7 @@ function renderOrders() {
         </div>`;
     }
     return `<div class="panel-card s-card ${o.status === "확인 필요" ? "o-card-ask" : o.status === "검토 중" ? "o-card-review" : ""}">
-      <div class="s-top"><span class="stamp-badge">${escHtml(o.status || "")}</span><span class="s-date">${escHtml(o.createdAtLocal || "")}${o.urgent ? " · 급함" : ""}</span></div>
+      <div class="s-top"><span class="stamp-badge">${escHtml(statusLabel(o.status))}</span><span class="s-date">${escHtml(o.createdAtLocal || "")}${o.urgent ? " · 급함" : ""}</span></div>
       <div class="s-title">${escHtml(cut(o.text, 140))}</div>
       <div class="s-line">${escHtml([o.to, o.grade, o.where].filter(Boolean).join(" · "))}</div>
       ${idx >= 0 ? `<div class="o-steps">${steps}</div>` : ""}
@@ -2888,7 +2893,7 @@ async function openOrderFull(id, fromLink) {
     return `<div class="of-msg ${cls}"><div class="of-msg-head"><b>${escHtml(who)}</b><span>${escHtml(m.at || "")}</span></div><div class="of-md">${mdLite(m.text)}</div></div>`;
   }).join("");
   box.innerHTML = `<div class="of-card" role="dialog" aria-modal="true">
-    <div class="of-head"><div><span class="stamp-badge">${escHtml(o.status || "")}</span> <span class="of-meta">${escHtml([o.id, o.to, o.grade, o.createdAtLocal].filter(Boolean).join(" · "))}</span></div>
+    <div class="of-head"><div><span class="stamp-badge">${escHtml(statusLabel(o.status))}</span> <span class="of-meta">${escHtml([o.id, o.to, o.grade, o.createdAtLocal].filter(Boolean).join(" · "))}</span></div>
       <button class="of-x" onclick="closeOrderFull()" aria-label="닫기">✕</button></div>
     <div class="of-body">
       <div class="of-sec"><div class="of-label">지시</div><div class="of-md">${mdLite(o.text)}</div></div>
