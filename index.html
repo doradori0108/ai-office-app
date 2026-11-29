@@ -2413,7 +2413,7 @@ function startCat() {
 }
 
 function startOfficeLife() {
-  startCat();
+  // 사무실 고양이는 2026-11-29 캡틴 지시로 뺌(코드만 남김)
   applyDaylight(); setInterval(applyDaylight, 10 * 60 * 1000);
   if (!REDUCED) { setTimeout(flyPlane, 2500); setInterval(flyPlane, 14000); }
 }
@@ -2927,7 +2927,8 @@ function renderStaffIdle() {
     layer.appendChild(head);
   });
 }
-setTimeout(renderStaffIdle, 600);
+// 2026-11-29 캡틴 지시로 원복(겹쳐 보임). 다시 쓰려면 아래 줄을 살리고, 고개 돌린 그림을 따로 그려 쓸 것.
+// setTimeout(renderStaffIdle, 600);
 setInterval(() => { if (!document.hidden) reloadDashboard(true); }, 120000);
 
 // 3) 지시 전체 보기 팝업 (2026-11-29): 긴 답·결과 파일(03_결과/TF/<지시ID>_결과.md)을 한 화면에서 읽고 복사·답장
