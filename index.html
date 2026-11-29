@@ -2704,7 +2704,7 @@ async function onInstallClick() {
   b.textContent = "📲 홈 화면에 추가"; b.onclick = onInstallClick; b.hidden = isStandalone();
   title.appendChild(b);
 })();
-if ("serviceWorker" in navigator) { navigator.serviceWorker.register("./sw.js").catch(() => {}); }
+if ("serviceWorker" in navigator) { navigator.serviceWorker.register("./sw.js", { updateViaCache: "none" }).then(r => r.update()).catch(() => {}); }
 
 // 1-0) 결재 알림 켜기 (2026-11-29): 이 기기를 깃허브 알림 받는 곳으로 등록. 공개 키만 여기 있고 비밀 키는 깃허브 비밀 보관함에만 있다.
 const PUSH_PUBLIC_KEY = "BHh0-dbzvptQTNdFcURtk2a__nSe78rvsJOQokGrZa0eMOcXfHbSndnKuETcmJ-Ic0lA-9MfOuj4mddLT9F-9ck";
