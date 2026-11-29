@@ -1322,7 +1322,23 @@
   /* 넓은 화면: 왼쪽 층 막대 없이 사옥 그림을 넓게(층 버튼만 사용) - 2026-11-29 캡틴 지시 */
   @media (min-width: 761px) { .tower { display: none !important; } }
   .side-card #sideStaffList .staff-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-</style>
+
+  /* 작업 중 표시 */
+  .busy-chip { position: absolute; left: 50%; top: calc(100% + 2px); transform: translateX(-50%); white-space: nowrap; font-size: 10px; font-weight: 800; padding: 1px 7px; border-radius: 999px; background: var(--act); color: var(--act-ink); pointer-events: none; }
+  html[data-theme="light"] .busy-chip { background: #F2C46B; color: #2A2210; }
+  .seat-hotspot.busy .seat-bubble { box-shadow: 0 0 0 2px #F2C46B; }
+  .seat-hotspot.busy .seat-status-dot { background: #F2C46B !important; animation: busyPulse 1.6s ease-in-out infinite; }
+  @keyframes busyPulse { 0%, 100% { opacity: 1; } 50% { opacity: .35; } }
+  .staff-row.busy { box-shadow: inset 3px 0 #F2C46B; }
+  .staff-row.busy .staff-sub { color: var(--text); font-weight: 600; }
+  .pf-extra { display: grid; gap: 8px; margin: 8px 0; }
+  .pf-now { font-size: 12.5px; font-weight: 600; display: flex; align-items: center; gap: 6px; }
+  .pf-now.idle { color: var(--text-muted); font-weight: 400; }
+  .busy-dot { width: 8px; height: 8px; border-radius: 50%; background: #F2C46B; animation: busyPulse 1.6s ease-in-out infinite; }
+  .pf-skills { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+  .pf-sk-l { font-size: 11px; color: var(--text-muted); margin-right: 2px; }
+  .pf-sk { font-size: 11px; padding: 2px 8px; border-radius: 999px; background: var(--bg-card); border: 1px solid var(--border); color: var(--text); }
+  @media (prefers-reduced-motion: reduce) { .seat-hotspot.busy .seat-status-dot, .busy-dot { animation: none; } }</style>
 </head>
 <body>
 <div class="shell">
@@ -1525,7 +1541,6 @@
         <div class="page-header">
           <div>
             <div class="page-title">👥 조직도 · 팀 편성표 (전체 17명)</div>
-            <div class="page-sub">01_직원\팀편성표.md 기준 · 통합 작업실 10명 착석 / 6명 목록 · 제미나이 은퇴(비상용)</div>
           </div>
         </div>
 
@@ -3284,6 +3299,71 @@ setFloor = function (n) { _setFloorBase(n); renderTower(); try { renderSidebarSt
 const _renderAllBase = renderAll;
 renderAll = function () { _renderAllBase.apply(this, arguments); renderTower(); };
 setTimeout(renderTower, 0); setInterval(renderTower, 30000);
+// 6) 직원 적용 스킬·작업 중 표시 (2026-11-29 캡틴 지시)
+const STAFF_SKILLS = {
+  "seo-jinsu": ["지시 처리", "일 배분", "증거 먼저 검증"], "han-doyun": ["일 배분", "출처 달린 조사"],
+  "seo-yuna": ["법령 검증", "증거 먼저 검증"], "kim-taeho": ["설계변경 내역 비교"], "kang-minho": ["설계변경 내역 비교", "계산 검증"],
+  "moon-gayoung": ["설계변경 내역 비교"], "choi-hyunwoo": ["보고서 작성", "개조식 문체(플러그인)"], "han-jiwoo": ["보고서 작성", "한글 서식(플러그인)"],
+  "park-jimin": ["출처 달린 조사(판독)"], "song-daeun": ["증거 먼저 검증(출처)"], "jeong-haeun": ["출처 달린 조사"],
+  "lee-suyeon": ["증거 먼저 검증(반대 검토)"], "yoon-taekyung": ["프런트 디자인", "웹 디자인 점검"], "oh-serin": ["이미지 생성", "프런트 디자인"],
+  "bae-junseo": ["프런트 디자인", "웹 디자인 점검"], "lim-dohyun": ["증거 먼저 검증(반대 검토)", "출처 달린 조사"]
+};
+function busyMap() {
+  const m = {}; const put = (id, t) => { if (!m[id]) m[id] = t; };
+  const list = (typeof orders !== "undefined" ? orders : []).filter(o => !["완료", "취소"].includes(o.status));
+  list.forEach(o => {
+    const txt = cut(String(o.text || "").replace(/^\[[^\]]+\]\s*/, ""), 22), tag = (String(o.text).match(/^\[([^\]]+)\]/) || [])[1] || "";
+    if (o.status === "확인 필요") { put("captain", "확인 요청: " + txt); return; }
+    if (String(o.to || "").startsWith("부사령관")) {
+      put("han-doyun", txt);
+      if (o.status === "검토 중") put("song-daeun", "검증: " + txt);
+      else put(tag === "요약" ? "park-jimin" : "jeong-haeun", txt);
+    } else {
+      put("seo-jinsu", txt);
+      if (o.status === "검토 중") put("lee-suyeon", "검산: " + txt);
+      if (tag === "법령" || /법령|조문/.test(o.text)) put("seo-yuna", txt);
+      if (/초안|한글|보고서/.test(tag + o.text)) { put("choi-hyunwoo", txt); put("han-jiwoo", txt); }
+      if (tag === "계산" || /계산|내역|단가/.test(o.text)) { put("kim-taeho", txt); put("kang-minho", txt); }
+    }
+  });
+  const ap = ((state && state.data && state.data.approvals) || []).filter(a => a.status === "대기").length;
+  if (ap) put("captain", "결재 대기 " + ap + "건");
+  return m;
+}
+const _rhBase = renderHotspots;
+renderHotspots = function () {
+  _rhBase.apply(this, arguments);
+  const b = busyMap(), on = STAFF.filter(onFloor);
+  document.querySelectorAll("#hotspotLayer .seat-hotspot").forEach((el, i) => {
+    const s = on[i]; if (!s) return;
+    el.classList.toggle("busy", !!b[s.id]);
+    el.querySelectorAll(".busy-chip").forEach(n => n.remove());
+    if (b[s.id]) { const c = document.createElement("span"); c.className = "busy-chip"; c.textContent = "작업 중"; c.title = b[s.id]; el.appendChild(c); }
+  });
+};
+const _rssBase = renderSidebarStaff;
+renderSidebarStaff = function () {
+  _rssBase.apply(this, arguments);
+  const b = busyMap(), on = STAFF.filter(onFloor);
+  document.querySelectorAll("#sideStaffList .staff-row").forEach((el, i) => {
+    const s = on[i]; if (!s || !b[s.id]) return;
+    el.classList.add("busy");
+    const sub = el.querySelector(".staff-sub"); if (sub) { sub.textContent = "작업 중 · " + b[s.id]; sub.title = b[s.id]; }
+  });
+};
+const _rpcBase = renderProfileCard;
+renderProfileCard = function () {
+  _rpcBase.apply(this, arguments);
+  const card = document.getElementById("profileCard"); const s = STAFF.find(x => x.id === state.selectedStaffId);
+  if (!card || !s || !card.classList.contains("open")) return;
+  const b = busyMap()[s.id], sk = STAFF_SKILLS[s.id] || [];
+  const extra = document.createElement("div"); extra.className = "pf-extra";
+  extra.innerHTML = (b ? `<div class="pf-now"><span class="busy-dot"></span>지금 하는 일 · ${escHtml(b)}</div>` : `<div class="pf-now idle">지금은 대기 중</div>`)
+    + (sk.length ? `<div class="pf-skills"><span class="pf-sk-l">적용 스킬</span>${sk.map(x => `<span class="pf-sk">${escHtml(x)}</span>`).join("")}</div>` : "");
+  const anchor = card.querySelector(".profile-actions, .action-row") ; anchor ? anchor.before(extra) : card.appendChild(extra);
+};
+const _roBase = renderOrders;
+renderOrders = function () { _roBase.apply(this, arguments); try { renderHotspots(); renderSidebarStaff(); } catch (e) {} };
 initApp();
 </script>
 </body>
