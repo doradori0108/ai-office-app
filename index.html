@@ -1206,9 +1206,14 @@
     animation-name: idleBreathe, idleNone; animation-timing-function: ease-in-out, ease-in-out; animation-iteration-count: infinite, infinite; }
   .idle-body.turn { animation-name: idleBreathe, idleTurn; }
   @keyframes idleBreathe { 0%, 100% { translate: 0 0; } 50% { translate: 0 -1.6px; } }
-  @keyframes idleTurn { 0%, 78%, 100% { rotate: 0deg; } 84%, 92% { rotate: -1.4deg; } }
+  @keyframes idleTurn { 0%, 55%, 100% { rotate: 0deg; } 62%, 80% { rotate: -3.5deg; } 86% { rotate: 1deg; } }
+  @keyframes idleTurnR { 0%, 55%, 100% { rotate: 0deg; } 62%, 80% { rotate: 3.5deg; } 86% { rotate: -1deg; } }
+  .idle-body.turn.turn-r { animation-name: idleBreathe, idleTurnR; }
   @keyframes idleNone { 0%, 100% { rotate: 0deg; } }
-  @media (prefers-reduced-motion: reduce) { #idleLayer { display: none; } }</style>
+  .idle-head { position: absolute; background-repeat: no-repeat; will-change: translate, scale;
+    -webkit-mask-image: radial-gradient(ellipse 46% 50% at 50% 50%, #000 70%, transparent 100%); mask-image: radial-gradient(ellipse 46% 50% at 50% 50%, #000 70%, transparent 100%);
+    animation-name: idleBreathe, idleLook; animation-timing-function: ease-in-out, linear; animation-iteration-count: infinite, infinite; }
+  @keyframes idleLook { 0%, 62% { scale: 1 1; } 64%, 82% { scale: -1 1; } 84%, 100% { scale: 1 1; } }  @media (prefers-reduced-motion: reduce) { #idleLayer { display: none; } }</style>
 </head>
 <body>
 <div class="shell">
@@ -2897,6 +2902,7 @@ setTimeout(requestUsageRefresh, 3000);
 // 좌석 번호별 직원 머리·윗몸 위치(배경 office_v8.png 1678×937 픽셀: x0, y0, x1, y1)
 const IDLE_BOX = { 1: [990, 272, 1075, 385], 2: [690, 455, 780, 545], 3: [1040, 460, 1125, 560], 4: [775, 302, 865, 400], 5: [1005, 652, 1090, 750],
   6: [1230, 522, 1312, 612], 7: [350, 528, 445, 622], 8: [550, 650, 640, 745], 9: [865, 455, 955, 560], 10: [480, 383, 570, 482] };
+const IDLE_HEAD = { 1: [997, 272, 1057, 330], 2: [705, 455, 765, 515], 3: [1052, 460, 1112, 520], 4: [785, 302, 845, 360], 5: [1015, 652, 1075, 710], 10: [492, 383, 552, 440] };
 function renderStaffIdle() {
   const frame = document.getElementById("sceneFrame"), img = frame && frame.querySelector(".scene-img");
   if (!frame || !img || REDUCED) return;
@@ -2906,11 +2912,19 @@ function renderStaffIdle() {
   STAFF.filter(s => s.seated && IDLE_BOX[s.seatNo]).forEach((s, i) => {
     const [x0, y0, x1, y1] = IDLE_BOX[s.seatNo];
     const left = x0 / 16.78, top = y0 / 9.37, w = (x1 - x0) / 16.78, h = (y1 - y0) / 9.37;
-    const d = document.createElement("span"); d.className = "idle-body" + (i % 3 === 0 ? " turn" : "");
+    const d = document.createElement("span"); d.className = "idle-body";
     d.style.cssText = `left:${left}%;top:${top}%;width:${w}%;height:${h}%;background-image:url("${img.getAttribute("src")}");` +
       `background-size:${(100 / w) * 100}% ${(100 / h) * 100}%;background-position:${(left / (100 - w)) * 100}% ${(top / (100 - h)) * 100}%;` +
-      `animation-duration:${(3.6 + (i % 4) * 0.7).toFixed(1)}s,${(11 + i * 1.3).toFixed(1)}s;animation-delay:${(-(i * 0.9)).toFixed(1)}s,${(-(i * 2.1)).toFixed(1)}s;`;
+      `animation-duration:${(3.6 + (i % 4) * 0.7).toFixed(1)}s;animation-delay:${(-(i * 0.9)).toFixed(1)}s;`;
     layer.appendChild(d);
+    // 고개 돌리기: 머리 모양이 좌우 대칭에 가까운 직원만(묶은 머리·긴 머리는 겹쳐 보여서 제외)
+    const hb = IDLE_HEAD[s.seatNo]; if (!hb) return;
+    const hl = hb[0] / 16.78, ht = hb[1] / 9.37, hw = (hb[2] - hb[0]) / 16.78, hh = (hb[3] - hb[1]) / 9.37;
+    const head = document.createElement("span"); head.className = "idle-head";
+    head.style.cssText = `left:${hl}%;top:${ht}%;width:${hw}%;height:${hh}%;background-image:url("${img.getAttribute("src")}");` +
+      `background-size:${(100 / hw) * 100}% ${(100 / hh) * 100}%;background-position:${(hl / (100 - hw)) * 100}% ${(ht / (100 - hh)) * 100}%;` +
+      `animation-duration:${(3.6 + (i % 4) * 0.7).toFixed(1)}s,${(8 + (i * 1.9) % 6).toFixed(1)}s;animation-delay:${(-(i * 0.9)).toFixed(1)}s,${(-(i * 2.3)).toFixed(1)}s;`;
+    layer.appendChild(head);
   });
 }
 setTimeout(renderStaffIdle, 600);
