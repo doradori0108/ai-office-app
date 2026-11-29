@@ -1374,6 +1374,10 @@
   .o-attach { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 6px 0; }
   .o-attach-btn { cursor: pointer; }
   .o-attach-list { font-size: 12px; color: var(--text-sub); }
+
+  /* 층 막대(3F 보라·2F 청록·1F 호박) 휴대폰에서도 제거 - 2026-11-30 캡틴 지시. 층은 그림 위 3F·2F·1F 버튼으로만. 대기열·대행기록 작은 버튼만 남김 */
+  .tower .tw-row { display: none !important; }
+  @media (max-width: 760px) { .tower { margin: 0 0 6px; } }
 </style>
 </head>
 <body>
