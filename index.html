@@ -3473,9 +3473,17 @@ function pickOrder(id) { if (!ORDER_PICK) return; ORDER_PICK.has(id) ? ORDER_PIC
 function pickAllDone() { if (!ORDER_PICK) return; const ids = orders.filter(o => orderGroup(o) === "done").map(o => o.id); const all = ids.every(i => ORDER_PICK.has(i)); ids.forEach(i => all ? ORDER_PICK.delete(i) : ORDER_PICK.add(i)); renderOrders(); }
 async function deletePicked() {
   const ids = ORDER_PICK ? [...ORDER_PICK] : []; if (!ids.length) { showToast("지울 지시를 먼저 골라 주세요"); return; }
-  if (!confirm(`완료된 지시 ${ids.length}건을 지울까요?\n지시함에서 사라지고, 깃허브 이력에는 남습니다(결과 파일·첨부는 그대로).`)) return;
+  if (!confirm(`완료된 지시 ${ids.length}건을 지울까요?\n지시와 주고받은 첨부 파일(올린 파일·결과 그림·한글 등)이 함께 지워집니다. 결과 글(md)은 남습니다.`)) return;
   showToast("지우는 중…"); const gone = [];
-  for (const id of ids) { try { if (await ghDeleteFile("나의_AI업무/07_지휘/지시/" + id + ".json", "완료 지시 삭제 " + id)) gone.push(id); } catch (e) {} }
+  for (const id of ids) {
+    try {
+      // 주고받은 파일도 함께 지운다(2026-11-30 캡틴 지시): 캡틴이 올린 첨부 + 결과 첨부(그림·한글 등)
+      const o = orders.find(x => x.id === id) || {};
+      try { const dirList = await ghApi("나의_AI업무/07_지휘/첨부/" + id); if (Array.isArray(dirList)) for (const f of dirList) if (f.type === "file") await ghDeleteFile(f.path, "첨부 삭제 " + id); } catch (e) {}
+      for (const f of (Array.isArray(o.files) ? o.files : [])) { if (f && f.path) { try { await ghDeleteFile(f.path, "결과 첨부 삭제 " + id); } catch (e) {} } }
+      if (await ghDeleteFile("나의_AI업무/07_지휘/지시/" + id + ".json", "완료 지시 삭제 " + id)) gone.push(id);
+    } catch (e) {}
+  }
   const ok = gone.length; orders = orders.filter(o => !gone.includes(o.id));  // 지운 것만 화면에서 빼고, 다음 새로고침 때 저장소와 맞춘다
   ORDER_PICK = null; renderOrders();
   showToast(ok === ids.length ? `${ok}건을 지웠습니다` : `${ok}건만 지웠습니다. 나머지는 잠시 뒤 다시 시도해 주세요`);
