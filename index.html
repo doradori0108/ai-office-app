@@ -2706,6 +2706,38 @@ async function onInstallClick() {
 })();
 if ("serviceWorker" in navigator) { navigator.serviceWorker.register("./sw.js").catch(() => {}); }
 
+// 1-0) 결재 알림 켜기 (2026-11-29): 이 기기를 깃허브 알림 받는 곳으로 등록. 공개 키만 여기 있고 비밀 키는 깃허브 비밀 보관함에만 있다.
+const PUSH_PUBLIC_KEY = "BHh0-dbzvptQTNdFcURtk2a__nSe78rvsJOQokGrZa0eMOcXfHbSndnKuETcmJ-Ic0lA-9MfOuj4mddLT9F-9ck";
+const PUSH_DIR = "나의_AI업무/07_지휘/알림구독";
+function b64uToBytes(s) { const p = "=".repeat((4 - s.length % 4) % 4); const b = atob((s + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from(b, c => c.charCodeAt(0)); }
+async function enablePush() {
+  if (!ghKey()) { showToast("먼저 깃허브 열쇠를 넣어 주세요"); return; }
+  if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
+    showToast(/iPhone|iPad/.test(navigator.userAgent) && !isStandalone() ? "아이폰은 홈 화면에 추가한 앱에서 알림을 켤 수 있습니다" : "이 브라우저는 알림을 지원하지 않습니다"); return;
+  }
+  const perm = await Notification.requestPermission();
+  if (perm !== "granted") { showToast("알림이 허용되지 않았습니다(설정에서 허용 가능)"); return; }
+  const reg = await navigator.serviceWorker.ready;
+  let sub = await reg.pushManager.getSubscription();
+  if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uToBytes(PUSH_PUBLIC_KEY) });
+  const json = sub.toJSON();
+  const id = Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(json.endpoint)))).slice(0, 6).map(b => b.toString(16).padStart(2, "0")).join("");
+  const dev = /iPhone|iPad/.test(navigator.userAgent) ? "아이폰" : /Android/.test(navigator.userAgent) ? "안드로이드" : "PC";
+  await ghWrite(`${PUSH_DIR}/${id}.json`, JSON.stringify({ device: dev, createdAt: new Date().toISOString(), subscription: json }, null, 2), `알림 구독 등록(${dev})`);
+  try { localStorage.setItem("aiOfficePush", id); } catch (e) {}
+  updatePushButton(); showToast("결재 알림을 켰습니다");
+}
+function updatePushButton() {
+  const b = document.getElementById("pushBtn"); if (!b) return;
+  let on = false; try { on = !!localStorage.getItem("aiOfficePush") && Notification.permission === "granted"; } catch (e) {}
+  b.textContent = on ? "🔔 알림 켜짐" : "🔔 알림 켜기"; b.classList.toggle("on", on);
+}
+(function addPushButton() {
+  const title = document.querySelector(".brand-title"); if (!title || document.getElementById("pushBtn")) return;
+  const b = document.createElement("button"); b.id = "pushBtn"; b.className = "install-btn"; b.type = "button"; b.onclick = enablePush;
+  title.appendChild(b); updatePushButton();
+})();
+
 // 1-1) 새로고침해도 보던 화면·탭·스크롤 위치 유지 (2026-11-29 캡틴 지시)
 const VIEW_KEY = "aiOfficeView", DESK_KEY = "aiOfficeDesk", SCROLL_KEY = "aiOfficeScroll";
 const ss = { get(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { sessionStorage.setItem(k, v); } catch (e) {} } };
