@@ -2711,13 +2711,33 @@ const PUSH_PUBLIC_KEY = "BHh0-dbzvptQTNdFcURtk2a__nSe78rvsJOQokGrZa0eMOcXfHbSndn
 const PUSH_DIR = "나의_AI업무/07_지휘/알림구독";
 function b64uToBytes(s) { const p = "=".repeat((4 - s.length % 4) % 4); const b = atob((s + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from(b, c => c.charCodeAt(0)); }
 async function enablePush() {
+  const b = document.getElementById("pushBtn"); if (b) b.textContent = "🔔 확인 중…";
+  try { await enablePushInner(); }
+  catch (e) { showPushError((e && (e.name + ": " + e.message)) || String(e)); }
+  finally { updatePushButton(); }
+}
+function showPushError(msg) {
+  const wrap = document.createElement("div"); wrap.className = "gh-key";
+  wrap.innerHTML = `<div class="panel-card gh-key-card"><div class="s-title">🔔 알림을 켜지 못했습니다</div>
+    <div class="s-line">아래 문구를 총사령관에게 알려 주세요.</div><div class="s-line lib-file">${escHtml(msg)}</div>
+    <div class="s-line s-muted">${escHtml(navigator.userAgent)}</div>
+    <div class="action-row"><button class="btn" id="pushErrClose">닫기</button></div></div>`;
+  document.body.appendChild(wrap); document.getElementById("pushErrClose").onclick = () => wrap.remove();
+}
+async function swReady() {
+  const t = new Promise((_, rej) => setTimeout(() => rej(new Error("서비스 워커 준비 시간 초과")), 8000));
+  if (!(await navigator.serviceWorker.getRegistration())) await navigator.serviceWorker.register("./sw.js");
+  return Promise.race([navigator.serviceWorker.ready, t]);
+}
+async function enablePushInner() {
   if (!ghKey()) { showToast("먼저 깃허브 열쇠를 넣어 주세요"); return; }
   if (!("serviceWorker" in navigator) || !("PushManager" in window)) {
     showToast(/iPhone|iPad/.test(navigator.userAgent) && !isStandalone() ? "아이폰은 홈 화면에 추가한 앱에서 알림을 켤 수 있습니다" : "이 브라우저는 알림을 지원하지 않습니다"); return;
   }
+  if (typeof Notification === "undefined") throw new Error("이 브라우저에는 알림 기능이 없습니다(홈 화면 앱이나 크롬에서 열어 주세요)");
   const perm = await Notification.requestPermission();
-  if (perm !== "granted") { showToast("알림이 허용되지 않았습니다(설정에서 허용 가능)"); return; }
-  const reg = await navigator.serviceWorker.ready;
+  if (perm !== "granted") throw new Error("알림 권한: " + perm + " (휴대폰 설정 → 알림에서 이 앱 허용 필요)");
+  const reg = await swReady();
   let sub = await reg.pushManager.getSubscription();
   if (!sub) sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uToBytes(PUSH_PUBLIC_KEY) });
   const json = sub.toJSON();
