@@ -1213,7 +1213,8 @@
   .idle-head { position: absolute; background-repeat: no-repeat; will-change: translate, scale;
     -webkit-mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 94%, transparent 100%); mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 94%, transparent 100%);
     animation-name: idleBreathe, idleLook; animation-timing-function: ease-in-out, linear; animation-iteration-count: infinite, infinite; }
-  @keyframes idleLook { 0%, 62% { scale: 1 1; } 64%, 82% { scale: -1 1; } 84%, 100% { scale: 1 1; } }  @media (prefers-reduced-motion: reduce) { #idleLayer { display: none; } }</style>
+  @keyframes idleLook { 0%, 62% { scale: 1 1; } 64%, 82% { scale: -1 1; } 84%, 100% { scale: 1 1; } }  @media (prefers-reduced-motion: reduce) { #idleLayer { display: none; } }  .o-quick { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+  .o-quick .o-q { padding: 6px 10px; font-size: 13px; border-radius: 999px; }</style>
 </head>
 <body>
 <div class="shell">
@@ -2441,9 +2442,18 @@ function buildOrderView() {
     sec.innerHTML = `<div class="page-wrap">
       <div class="page-header"><div>
         <div class="page-title">✉️ 작업 지시함</div>
-        <div class="page-sub" id="ordersSub">지시를 남기면 PC가 켜져 있을 때 총사령관이 받아 처리합니다.</div>
+        <div class="page-sub" id="ordersSub">일 종류를 고르면 담당이 정해집니다. PC가 꺼져 있어도 클라우드가 받을 수 있는 일은 바로 처리합니다.</div>
       </div></div>
       <form class="panel-card o-form" id="orderForm">
+        <div class="o-quick" aria-label="빠른 지시">
+          <button type="button" class="btn o-q" onclick="quickOrder('조사')">🔍 조사</button>
+          <button type="button" class="btn o-q" onclick="quickOrder('요약')">📄 자료 요약</button>
+          <button type="button" class="btn o-q" onclick="quickOrder('초안')">✍️ 보고서 초안</button>
+          <button type="button" class="btn o-q" onclick="quickOrder('법령')">⚖️ 법령 확인</button>
+          <button type="button" class="btn o-q" onclick="quickOrder('계산')">🧮 계산·비교</button>
+          <button type="button" class="btn o-q" onclick="quickOrder('한글')">📑 한글 보고서</button>
+        </div>
+        <div class="o-hint" id="orderRouteHint">버튼을 누르면 알맞은 담당이 정해집니다. 조사·요약·초안은 부사령관, 법령·계산·한글은 총사령관.</div>
         <label for="orderText" class="o-label">지시 내용</label>
         <textarea id="orderText" class="memo-input" rows="3" maxlength="1000" placeholder="예) 요청함 ○○ 파일 검토해 줘 / 국가계약법 시행령 개정 여부 확인해 줘" required></textarea>
         <div class="o-hint">🟡·🔴 자료의 내용은 적지 말고, 요청함에 넣은 파일 이름만 적어 주세요.</div>
@@ -2461,6 +2471,30 @@ function buildOrderView() {
     document.getElementById("orderForm").addEventListener("submit", submitOrder);
   }
 }
+// 빠른 지시·자동 배정 (2026-11-29 토큰 절약 4단계: 한 가지 일은 한 플랫폼이 완성까지)
+const QUICK = {
+  "조사": { to: "부사령관(구글)", hint: "부사령관이 조사부터 정리까지 맡습니다" },
+  "요약": { to: "부사령관(구글)", hint: "부사령관이 자료를 읽고 요약합니다 (🟢·가명 자료만)" },
+  "초안": { to: "부사령관(구글)", hint: "부사령관이 개조식 초안(md)을 완성합니다. 한글 파일이 필요하면 '한글 보고서'를 쓰세요" },
+  "법령": { to: "총사령관", hint: "총사령관이 법제처 원문으로 확인합니다" },
+  "계산": { to: "총사령관", hint: "총사령관이 코덱스로 계산하고 확인합니다 (PC 필요)" },
+  "한글": { to: "총사령관", hint: "총사령관이 한글(hwpx) 보고서를 만듭니다 (PC 필요)" }
+};
+function quickOrder(kind) {
+  const q = QUICK[kind]; if (!q) return;
+  const ta = document.getElementById("orderText");
+  ta.value = `[${kind}] ` + ta.value.replace(/^\[[^\]]+\]\s*/, "");
+  document.getElementById("orderTo").value = q.to;
+  const h = document.getElementById("orderRouteHint"); if (h) h.textContent = "→ " + q.hint;
+  ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length);
+}
+function autoRoute(text, grade) {
+  if (String(grade).startsWith("🟡")) return "총사령관";                     // 🟡는 총사령관이 가명 처리부터
+  const tag = (String(text).match(/^\[([^\]]+)\]/) || [])[1];
+  if (tag && QUICK[tag]) return QUICK[tag].to;
+  const claude = /(법령|조문|원문|대조|계산|단가|내역|비교표|엑셀|한글|hwp|검토 의견|요청함|결재|승인|확정)/;
+  return claude.test(text) ? "총사령관" : "부사령관(구글)";
+}
 function orderId() {
   const d = new Date(), p = n => String(n).padStart(2, "0");
   return `ORD-${d.getFullYear()}${p(d.getMonth() + 1)}${p(d.getDate())}-${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}`;
@@ -2472,14 +2506,18 @@ async function submitOrder(e) {
   if (!decisionsDb) { showToast("저장소에 연결되지 않아 지시를 보낼 수 없습니다. 잠시 뒤 다시 시도해 주세요"); return; }
   const btn = document.getElementById("orderSubmit"); btn.disabled = true;
   const id = orderId(), now = new Date();
+  const grade = document.getElementById("orderGrade").value;
+  let to = document.getElementById("orderTo").value, routed = "";
+  if (to === "자동 배정") { to = autoRoute(text, grade); routed = "자동"; }
   try {
     await decisionsDb.collection("orders").doc(id).set({
-      id, text, to: document.getElementById("orderTo").value, grade: document.getElementById("orderGrade").value,
+      id, text, to, ...(routed ? { routedBy: routed } : {}), grade,
       where: document.getElementById("orderWhere").value, urgent: document.getElementById("orderUrgent").checked,
       status: "접수 대기", result: "", createdAt: now.toISOString(), createdAtLocal: now.toLocaleString("ko-KR"), log: []
     });
     document.getElementById("orderText").value = ""; document.getElementById("orderUrgent").checked = false;
-    showToast(`${id} 지시를 남겼습니다`);
+    showToast(`${id} → ${to.startsWith("부사령관") ? "부사령관" : "총사령관"}에게 보냈습니다${routed ? " (자동 배정)" : ""}`);
+    document.getElementById("orderTo").value = "자동 배정";
   } catch (err) {
     showToast(err && err.code === "invalid_argument" ? "이 화면에서는 지시를 남길 수 없습니다(쓰기 권한 없음)" : "보내지 못했습니다. 잠시 뒤 다시 눌러 주세요");
   } finally { btn.disabled = false; }
