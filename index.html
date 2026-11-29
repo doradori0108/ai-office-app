@@ -6,6 +6,7 @@
 <meta name="robots" content="noindex, nofollow" />
 <meta name="referrer" content="no-referrer" />
 <link rel="manifest" href="./manifest.webmanifest" />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css" />
 <link rel="apple-touch-icon" href="./icon-180.png" />
 <link rel="icon" href="./icon-192.png" />
 <meta name="theme-color" content="#1b2024" />
@@ -42,7 +43,6 @@
     --radius-md: 12px;
     --radius-sm: 8px;
     --shadow: 0 12px 30px rgba(0, 0, 0, 0.32);
-    color-scheme: dark;
     --font: "Pretendard", "Malgun Gothic", "Apple SD Gothic Neo", -apple-system, BlinkMacSystemFont, sans-serif;
   }
 
@@ -1221,7 +1221,104 @@
   .o-quick .o-q { padding: 6px 10px; font-size: 13px; border-radius: 999px; }
   /* 화면 색 필터(시간대 조명) 끔 - 2026-11-29 캡틴 지시 */
   .fx-tint { display: none !important; }
-</style>
+
+  /* ===== B안 · 3층 관제실 (2026-11-29 캡틴 선택) : 다크 기본 + 라이트 선택 ===== */
+  :root, html[data-theme="dark"] {
+    --bg-app: #1E252B; --bg-panel: #242C33; --bg-card: #2A333A; --bg-card-hover: #323C44; --bg-rail: #171D22;
+    --border: #364049; --border-soft: rgba(255,255,255,.07);
+    --text: #E6EAEC; --text-sub: #9AA6AD; --text-muted: #7D8A92;
+    --sage: #7FE0CF; --sage-deep: #5FC9B6;
+    --f3: #B9B0FF; --f3-bg: #3B3561; --f2: #7FE0CF; --f2-bg: #1F4A47; --f1: #F2C46B; --f1-bg: #4A3A1F;
+    --act: #F2C46B; --act-ink: #2A2210;
+    --shadow: none;
+    color-scheme: dark;
+  }
+  html[data-theme="light"] {
+    --bg-app: #EEF1F3; --bg-panel: #FFFFFF; --bg-card: #F5F7F8; --bg-card-hover: #E8EDF0; --bg-rail: #FFFFFF;
+    --border: #D2D9DE; --border-soft: #E3E8EB;
+    --text: #1E252B; --text-sub: #4F5D66; --text-muted: #6F7C85;
+    --sage: #0F7A69; --sage-deep: #0B6456;
+    --f3: #5546C8; --f3-bg: #ECE9FF; --f2: #0F7A69; --f2-bg: #DCF3EE; --f1: #9A6205; --f1-bg: #FBEED3;
+    --act: #1E252B; --act-ink: #FFFFFF;
+    --amber-soft: #FBEED3; --green-soft: #DDF3E4; --yellow-soft: #FBF1CC; --teal-soft: #DCF3EE;
+    color-scheme: light;
+  }
+  html, body { font-family: "Pretendard", "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; font-variant-numeric: tabular-nums; -webkit-tap-highlight-color: transparent; }
+  .btn, .rail-btn, .floor-tab, .o-q, .theme-btn { touch-action: manipulation; }
+  :focus-visible { outline: 2px solid var(--sage); outline-offset: 2px; }
+
+  /* 라이트 모드: 어두운 바탕 전제로 하드코딩된 곳 덮기 */
+  html[data-theme="light"] .panel-card, html[data-theme="light"] .s-card, html[data-theme="light"] .profile-card,
+  html[data-theme="light"] .of-card, html[data-theme="light"] .gh-key-card { background: var(--bg-panel) !important; color: var(--text) !important; border-color: var(--border) !important; }
+  html[data-theme="light"] .btn { background: var(--bg-card); color: var(--text); border-color: var(--border); }
+  html[data-theme="light"] .btn:hover { background: var(--bg-card-hover); }
+  html[data-theme="light"] .memo-input, html[data-theme="light"] select, html[data-theme="light"] input, html[data-theme="light"] textarea { background: #fff !important; color: var(--text) !important; border-color: var(--border) !important; }
+  html[data-theme="light"] .topbar, html[data-theme="light"] .rail { background: var(--bg-rail) !important; border-color: var(--border) !important; }
+  html[data-theme="light"] .of-wrap { background: rgba(30,37,43,.45); }
+  html[data-theme="light"] .of-head, html[data-theme="light"] .of-foot { border-color: var(--border); }
+  html[data-theme="light"] .of-x, html[data-theme="light"] .of-md h3, html[data-theme="light"] .of-md h4 { color: var(--text); }
+  html[data-theme="light"] .of-meta, html[data-theme="light"] .of-msg-head { color: var(--text-muted); }
+  html[data-theme="light"] .of-md code { background: var(--bg-card); }
+  html[data-theme="light"] .of-md td { border-color: var(--border); }
+  html[data-theme="light"] .of-md tr:first-child td { background: var(--bg-card); }
+  html[data-theme="light"] .o-more, html[data-theme="light"] .of-label { color: var(--sage) !important; }
+  html[data-theme="light"] .o-full-btn, html[data-theme="light"] .of-dl { color: var(--sage) !important; border-color: var(--sage) !important; }
+  html[data-theme="light"] .install-btn { color: var(--sage); border-color: var(--sage); background: transparent; }
+  html[data-theme="light"] .floor-tab { background: #fff; color: var(--text); border-color: var(--border); }
+  html[data-theme="light"] .stage-shell { background: #DDE3E7 !important; }
+  html[data-theme="light"] .stage-pill { background: rgba(255,255,255,.92) !important; color: var(--text) !important; }
+  html[data-theme="light"] .seat-bubble, html[data-theme="light"] .seat-name-tag { color: #E6EAEC; }
+
+  /* 층 색: 3F 클로드·캡틴 / 2F 구글 / 1F 코덱스 */
+  .floor-tab[data-floor="3"].active { background: var(--f3); border-color: var(--f3); color: #fff; }
+  .floor-tab[data-floor="2"].active { background: var(--f2); border-color: var(--f2); color: #fff; }
+  .floor-tab[data-floor="1"].active { background: var(--f1); border-color: var(--f1); color: #fff; }
+  html[data-theme="dark"] .floor-tab.active, :root:not([data-theme]) .floor-tab.active { color: #16191c; }
+
+  /* 3층 관제판 (사옥 화면 맨 위) */
+  .tower { display: grid; gap: 6px; margin: 0 0 10px; }
+  .tw-row { display: grid; grid-template-columns: 44px 1fr auto; align-items: center; gap: 10px; border: 0; border-radius: 12px; padding: 10px 12px; text-align: left; font: inherit; cursor: pointer; color: var(--text); }
+  .tw-row .tw-n { font-size: 20px; font-weight: 800; }
+  .tw-row .tw-name { font-weight: 700; font-size: 14px; }
+  .tw-row .tw-sub { font-size: 12px; color: var(--text-sub); }
+  .tw-row .tw-use { font-size: 12px; text-align: right; min-width: 92px; }
+  .tw-meter { height: 4px; border-radius: 2px; background: var(--border-soft); margin-top: 5px; overflow: hidden; }
+  .tw-meter i { display: block; height: 100%; background: currentColor; border-radius: 2px; }
+  .tw-row.f3 { background: var(--f3-bg); } .tw-row.f3 .tw-n, .tw-row.f3 .tw-use { color: var(--f3); }
+  .tw-row.f2 { background: var(--f2-bg); } .tw-row.f2 .tw-n, .tw-row.f2 .tw-use { color: var(--f2); }
+  .tw-row.f1 { background: var(--f1-bg); } .tw-row.f1 .tw-n, .tw-row.f1 .tw-use { color: var(--f1); }
+  .tw-row.on { outline: 2px solid currentColor; }
+  .tw-row.f3.on { outline-color: var(--f3); } .tw-row.f2.on { outline-color: var(--f2); } .tw-row.f1.on { outline-color: var(--f1); }
+
+  /* 빠른 지시 버튼·지시 카드에 담당 층 색 */
+  .o-quick .o-q { border-radius: 18px; border: 0; background: var(--bg-card); color: var(--text); }
+  .o-quick .o-q.to-2 { box-shadow: inset 3px 0 var(--f2); }
+  .o-quick .o-q.to-3 { box-shadow: inset 3px 0 var(--f3); }
+  .s-card.to-2 { border-left: 3px solid var(--f2) !important; border-radius: 0 12px 12px 0; }
+  .s-card.to-3 { border-left: 3px solid var(--f3) !important; border-radius: 0 12px 12px 0; }
+  .btn-approve { background: var(--act) !important; color: var(--act-ink) !important; border-color: var(--act) !important; }
+
+  /* 테마 버튼 */
+  .theme-btn { margin-left: 6px; border: 1px solid var(--border); background: var(--bg-card); color: var(--text); border-radius: 999px; padding: 2px 10px; font: inherit; font-size: 11px; font-weight: 700; cursor: pointer; white-space: nowrap; }
+
+  /* 휴대폰: 아래쪽 메뉴 */
+  @media (max-width: 760px) {
+    .rail { position: fixed; left: 0; right: 0; bottom: 0; z-index: 90; border-top: 1px solid var(--border); border-bottom: 0;
+      padding: 4px 6px calc(4px + env(safe-area-inset-bottom, 0px)); background: var(--bg-rail); justify-content: space-around; overflow: visible; }
+    .rail-btn[data-view="queue"], .rail-btn[data-view="logs"] { display: none; }
+    .rail-btn { width: auto; flex: 1; height: 50px; }
+    .shell { padding-bottom: calc(64px + env(safe-area-inset-bottom, 0px)); }
+    .tw-row .tw-use { min-width: 80px; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+  .tw-more { display: none; gap: 6px; }
+  @media (max-width: 760px) { .tw-more { display: flex; } }
+
+  html[data-theme="light"] .o-step.on { background: var(--f2-bg); color: var(--f2); border-color: var(--f2); }
+  html[data-theme="light"] .o-thread { background: var(--bg-card); }
+  html[data-theme="light"] .o-msg { background: #fff; }
+  html[data-theme="light"] .lim-name, html[data-theme="light"] .brand-sub { color: var(--text); }</style>
 </head>
 <body>
 <div class="shell">
@@ -2482,12 +2579,12 @@ function buildOrderView() {
       </div></div>
       <form class="panel-card o-form" id="orderForm">
         <div class="o-quick" aria-label="빠른 지시">
-          <button type="button" class="btn o-q" onclick="quickOrder('조사')">🔍 조사</button>
-          <button type="button" class="btn o-q" onclick="quickOrder('요약')">📄 자료 요약</button>
-          <button type="button" class="btn o-q" onclick="quickOrder('초안')">✍️ 보고서 초안</button>
-          <button type="button" class="btn o-q" onclick="quickOrder('법령')">⚖️ 법령 확인</button>
-          <button type="button" class="btn o-q" onclick="quickOrder('계산')">🧮 계산·비교</button>
-          <button type="button" class="btn o-q" onclick="quickOrder('한글')">📑 한글 보고서</button>
+          <button type="button" class="btn o-q to-2" onclick="quickOrder('조사')">🔍 조사</button>
+          <button type="button" class="btn o-q to-2" onclick="quickOrder('요약')">📄 자료 요약</button>
+          <button type="button" class="btn o-q to-3" onclick="quickOrder('초안')">✍️ 보고서 초안</button>
+          <button type="button" class="btn o-q to-3" onclick="quickOrder('법령')">⚖️ 법령 확인</button>
+          <button type="button" class="btn o-q to-3" onclick="quickOrder('계산')">🧮 계산·비교</button>
+          <button type="button" class="btn o-q to-3" onclick="quickOrder('한글')">📑 한글 보고서</button>
         </div>
         <div class="o-hint" id="orderRouteHint">버튼을 누르면 알맞은 담당이 정해집니다. 조사·요약은 부사령관, 보고서·법령·계산·한글은 총사령관.</div>
         <label for="orderText" class="o-label">지시 내용</label>
@@ -2697,7 +2794,7 @@ function renderOrders() {
           <button class="btn" onclick="respondOrder('${id}','','')">메모</button>
         </div>`;
     }
-    return `<div class="panel-card s-card ${o.status === "확인 필요" ? "o-card-ask" : o.status === "검토 중" ? "o-card-review" : ""}">
+    return `<div class="panel-card s-card ${toGoogle ? "to-2" : "to-3"} ${o.status === "확인 필요" ? "o-card-ask" : o.status === "검토 중" ? "o-card-review" : ""}">
       <div class="s-top"><span class="stamp-badge">${escHtml(statusLabel(o.status))}</span><span class="s-date">${escHtml(o.createdAtLocal || "")}${o.urgent ? " · 급함" : ""}</span></div>
       <div class="s-title">${escHtml(cut(o.text, 140))}</div>
       <div class="s-line">${escHtml([o.to, o.grade, o.where].filter(Boolean).join(" · "))}</div>
@@ -3139,6 +3236,52 @@ async function sendOrderFullReply() {
   const t = setInterval(() => { tries++; if (typeof orders !== "undefined" && orders.some(x => x.id === id)) { clearInterval(t); openOrderFull(id, true); } else if (tries > 40) clearInterval(t); }, 500);
 })();
 
+// 5) B안 디자인 (2026-11-29): 라이트·다크 선택 + 3층 관제판
+const THEME_KEY = "aiOfficeTheme";
+function themeMode() { try { return localStorage.getItem(THEME_KEY) || "auto"; } catch (e) { return "auto"; } }
+function applyTheme(mode) {
+  const dark = mode === "dark" || (mode === "auto" && !(window.matchMedia && matchMedia("(prefers-color-scheme: light)").matches));
+  document.documentElement.dataset.theme = dark ? "dark" : "light";
+  const m = document.querySelector('meta[name="theme-color"]'); if (m) m.content = dark ? "#1E252B" : "#EEF1F3";
+  const b = document.getElementById("themeBtn"); if (b) b.textContent = mode === "auto" ? "화면: 자동" : dark ? "화면: 다크" : "화면: 라이트";
+}
+function cycleTheme() {
+  const order = ["auto", "light", "dark"]; const next = order[(order.indexOf(themeMode()) + 1) % 3];
+  try { localStorage.setItem(THEME_KEY, next); } catch (e) {}
+  applyTheme(next); showToast(next === "auto" ? "휴대폰 설정을 따라갑니다" : next === "light" ? "라이트 모드" : "다크 모드");
+}
+applyTheme(themeMode());
+if (window.matchMedia) matchMedia("(prefers-color-scheme: light)").addEventListener("change", () => { if (themeMode() === "auto") applyTheme("auto"); });
+(function addThemeBtn() {
+  const t = document.querySelector(".brand-title"); if (!t || document.getElementById("themeBtn")) return;
+  const b = document.createElement("button"); b.id = "themeBtn"; b.className = "theme-btn"; b.type = "button";
+  b.setAttribute("aria-label", "화면 밝기 바꾸기(자동·라이트·다크)"); b.onclick = cycleTheme; t.appendChild(b); applyTheme(themeMode());
+})();
+
+function renderTower() {
+  const view = document.getElementById("view-office"); if (!view) return;
+  let box = document.getElementById("tower");
+  if (!box) { box = document.createElement("div"); box.id = "tower"; box.className = "tower"; view.insertBefore(box, view.firstChild); }
+  const d = (state && state.data) || {}, u = d.usagePct || {};
+  const open = (typeof orders !== "undefined" ? orders : []).filter(o => !["완료", "취소"].includes(o.status));
+  const toG = open.filter(o => String(o.to || "").startsWith("부사령관")).length, toC = open.length - toG;
+  const appr = (d.approvals || []).filter(a => a.status === "대기").length;
+  const pct = x => (x && typeof x.fiveHour === "number") ? x.fiveHour : null;
+  const rows = [
+    { n: 3, name: "클로드·캡틴", sub: [appr ? `결재 ${appr}건` : "", toC ? `진행 ${toC}건` : ""].filter(Boolean).join(" · ") || "대기", use: pct(u.claude) },
+    { n: 2, name: "구글", sub: toG ? `처리 중 ${toG}건` : "대기", use: pct(u.antigravity) },
+    { n: 1, name: "코덱스", sub: "계산·엑셀·그림", use: pct(u.codex) }
+  ];
+  box.innerHTML = rows.map(r => `<button type="button" class="tw-row f${r.n} ${CUR_FLOOR === r.n ? "on" : ""}" onclick="setFloor(${r.n})" aria-label="${r.n}층 ${r.name} 보기">
+    <span class="tw-n">${r.n}F</span><span><span class="tw-name">${r.name}</span><br><span class="tw-sub">${escHtml(r.sub)}</span></span>
+    <span class="tw-use">${r.use === null ? "사용 —" : "5시간 " + r.use + "%"}<span class="tw-meter"><i style="width:${r.use || 0}%"></i></span></span></button>`).join("")
+    + `<div class="tw-more"><button type="button" class="btn o-mini-btn" onclick="switchView('queue')">대기열</button><button type="button" class="btn o-mini-btn" onclick="switchView('logs')">대행기록</button></div>`;
+}
+const _setFloorBase = setFloor;
+setFloor = function (n) { _setFloorBase(n); renderTower(); };
+const _renderAllBase = renderAll;
+renderAll = function () { _renderAllBase.apply(this, arguments); renderTower(); };
+setTimeout(renderTower, 0); setInterval(renderTower, 30000);
 initApp();
 </script>
 </body>
