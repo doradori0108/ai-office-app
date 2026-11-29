@@ -1370,7 +1370,11 @@
   .btn[disabled] { opacity: .45; cursor: not-allowed; }
   /* 알림 팝업(토스트): 라이트 모드에서도 글씨가 보이게, 휴대폰 아래 메뉴 위로 */
   .toast { background: #1E252B !important; color: #F2F4F5 !important; border-color: #F2C46B !important; font-size: 13px; z-index: 200; max-width: calc(100vw - 32px); text-align: center; }
-  @media (max-width: 760px) { .toast { bottom: calc(72px + env(safe-area-inset-bottom, 0px)); } }</style>
+  @media (max-width: 760px) { .toast { bottom: calc(72px + env(safe-area-inset-bottom, 0px)); } }
+  .o-attach { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin: 6px 0; }
+  .o-attach-btn { cursor: pointer; }
+  .o-attach-list { font-size: 12px; color: var(--text-sub); }
+</style>
 </head>
 <body>
 <div class="shell">
@@ -2240,6 +2244,7 @@ function ghCollection(name) {
       const path = dir + "/" + id + ".json";
       return {
         async set(obj) {
+          if (name === "orders" && typeof uploadOrderAttachments === "function") obj = await uploadOrderAttachments(id, obj);
           await ghWrite(path, JSON.stringify(obj, null, 2), `${name === "orders" ? "지시" : "결재"} ${id}`);
           if (name === "orders" && String(obj.to || "").startsWith("부사령관")) {
             const d = new Date(), p = n => String(n).padStart(2, "0");
@@ -3489,6 +3494,56 @@ renderOrders = function () {
     el.insertAdjacentHTML("afterbegin", `<span class="o-check-box" aria-hidden="true">${ORDER_PICK.has(id[1]) ? "✓" : ""}</span>`);
   });
 };
+// 9) 지시에 파일 첨부 (2026-11-30 캡틴 승인): 🟢 그대로, 🟡 휴대폰에서 암호화(AES-256-GCM, PBKDF2) 후 올림. 🔴 불가.
+const ATTACH_DIR = "나의_AI업무/07_지휘/첨부", ATTACH_MAX = 20 * 1024 * 1024, ATTACH_PASS = "aiOfficeAttachPass";
+const ATTACH_OK = /\.(pdf|xlsx|xls|hwp|hwpx|docx|jpg|jpeg|png)$/i;
+(function addAttachInput() {
+  const form = document.getElementById("orderForm"); if (!form || document.getElementById("orderFile")) return;
+  const wrap = document.createElement("div"); wrap.className = "o-attach";
+  wrap.innerHTML = `<label class="btn o-attach-btn" for="orderFile">📎 파일 첨부</label><input type="file" id="orderFile" multiple accept=".pdf,.xlsx,.xls,.hwp,.hwpx,.docx,.jpg,.jpeg,.png" hidden><span class="o-attach-list" id="orderFileList">PDF·엑셀·한글·워드·사진, 20MB 이하. 🟡는 휴대폰에서 암호를 걸어 올립니다.</span>`;
+  const opts = form.querySelector(".o-opts"); opts ? opts.before(wrap) : form.appendChild(wrap);
+  document.getElementById("orderFile").addEventListener("change", e => {
+    const fs = [...e.target.files], bad = fs.filter(f => !ATTACH_OK.test(f.name) || f.size > ATTACH_MAX);
+    if (bad.length) { showToast("받을 수 없는 파일: " + bad.map(f => f.name).join(", ") + " (형식 또는 20MB 초과)"); e.target.value = ""; }
+    const ok = [...(e.target.files || [])];
+    document.getElementById("orderFileList").textContent = ok.length ? "📎 " + ok.map(f => f.name).join(", ") : "PDF·엑셀·한글·워드·사진, 20MB 이하. 🟡는 휴대폰에서 암호를 걸어 올립니다.";
+  });
+})();
+function bufToB64(buf) { return new Promise(res => { const r = new FileReader(); r.onload = () => res(String(r.result).split(",")[1]); r.readAsDataURL(new Blob([buf])); }); }
+async function attachKey(salt) {
+  let pass = ""; try { pass = localStorage.getItem(ATTACH_PASS) || ""; } catch (e) {}
+  if (!pass) {
+    pass = prompt("🟡 첨부 암호를 정해 주세요(8자 이상). PC에도 같은 암호를 한 번 넣어야 합니다.") || "";
+    if (pass.length < 8) throw new Error("암호가 짧습니다");
+    if (prompt("한 번 더 입력해 주세요") !== pass) throw new Error("암호가 서로 다릅니다");
+    try { localStorage.setItem(ATTACH_PASS, pass); } catch (e) {}
+  }
+  const base = await crypto.subtle.importKey("raw", new TextEncoder().encode(pass), "PBKDF2", false, ["deriveKey"]);
+  return crypto.subtle.deriveKey({ name: "PBKDF2", salt, iterations: 200000, hash: "SHA-256" }, base, { name: "AES-GCM", length: 256 }, false, ["encrypt"]);
+}
+async function encryptFile(buf) {   // 형식: "AIOF1"(5) + salt(16) + iv(12) + 암호문(태그 16 포함)
+  const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: "AES-GCM", iv }, await attachKey(salt), buf));
+  const out = new Uint8Array(5 + 16 + 12 + ct.length); out.set(new TextEncoder().encode("AIOF1"), 0); out.set(salt, 5); out.set(iv, 21); out.set(ct, 33); return out;
+}
+async function uploadOrderAttachments(id, obj) {
+  const inp = document.getElementById("orderFile"); const files = inp ? [...inp.files] : []; if (!files.length) return obj;
+  const yellow = String(obj.grade || "").startsWith("🟡"); const list = [];
+  showToast(`첨부 ${files.length}개를 올리는 중…`);
+  for (const f of files) {
+    const safe = f.name.replace(/[\\/:*?"<>|#%]/g, "_");
+    let data = new Uint8Array(await f.arrayBuffer());
+    if (yellow) data = await encryptFile(data);
+    const path = `${ATTACH_DIR}/${id}/${safe}${yellow ? ".enc" : ""}`;
+    const res = await fetch("https://api.github.com/repos/" + GH.repo + "/contents/" + ghEnc(path), { method: "PUT",
+      headers: { "Authorization": "Bearer " + ghKey(), "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" },
+      body: JSON.stringify({ message: `지시 첨부 ${id}${yellow ? " (암호화)" : ""}\n\n(AI 사옥 지휘 앱)`, content: await bufToB64(data), branch: GH.branch }) });
+    if (!res.ok) throw new Error("첨부 올리기 실패 " + res.status);
+    list.push({ name: safe, path, size: f.size, enc: yellow });
+  }
+  inp.value = ""; const l = document.getElementById("orderFileList"); if (l) l.textContent = "📎 올림: " + list.map(x => x.name).join(", ");
+  return { ...obj, attachments: list, where: obj.where || (yellow ? "PC 필요" : obj.where) };
+}
 initApp();
 </script>
 </body>
