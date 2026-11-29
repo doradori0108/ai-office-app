@@ -257,7 +257,7 @@
   /* Center Sage Stage (Seamless with 배경시안_v8.png #9FDBC5) */
   .stage-shell {
     position: relative;
-    background: var(--sage);
+    background: #1f262b;
     border-radius: var(--radius-lg);
     border: 1px solid rgba(255, 255, 255, 0.16);
     box-shadow: var(--shadow);
@@ -1011,6 +1011,10 @@
     .office-layout { grid-template-columns: 1fr 290px; }
     .usage-strip { display: none; }
   }
+  .floor-tabs { display: flex; gap: 6px; margin-left: 8px; }
+  .floor-tab { border: 1px solid rgba(255,255,255,.25); background: rgba(20,26,30,.7); color: #e8ecef; border-radius: 999px; padding: 4px 12px; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+  .floor-tab.active { background: #9fdbc5; color: #10261e; border-color: #9fdbc5; }
+  .stage-header { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; }
 
   /* ===== 게시본: 폰 화면(좁은 폭) 배치 ===== */
   .toast { bottom: calc(20px + env(safe-area-inset-bottom, 0px)); }
@@ -1214,7 +1218,10 @@
     -webkit-mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 94%, transparent 100%); mask-image: radial-gradient(ellipse 50% 50% at 50% 50%, #000 94%, transparent 100%);
     animation-name: idleBreathe, idleLook; animation-timing-function: ease-in-out, linear; animation-iteration-count: infinite, infinite; }
   @keyframes idleLook { 0%, 62% { scale: 1 1; } 64%, 82% { scale: -1 1; } 84%, 100% { scale: 1 1; } }  @media (prefers-reduced-motion: reduce) { #idleLayer { display: none; } }  .o-quick { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
-  .o-quick .o-q { padding: 6px 10px; font-size: 13px; border-radius: 999px; }</style>
+  .o-quick .o-q { padding: 6px 10px; font-size: 13px; border-radius: 999px; }
+  /* 화면 색 필터(시간대 조명) 끔 - 2026-11-29 캡틴 지시 */
+  .fx-tint { display: none !important; }
+</style>
 </head>
 <body>
 <div class="shell">
@@ -1226,7 +1233,7 @@
         <div class="brand-title">
           AI 사옥 <span class="pill-version">v12</span>
         </div>
-        <div class="brand-sub">AI 작업팀 · 통합 작업실 10석 · 전체 17명</div>
+        <div class="brand-sub">AI 오피스 · 3개 층 · 전체 17명</div>
       </div>
     </div>
 
@@ -1277,14 +1284,19 @@
           <div class="stage-header">
             <div class="stage-pill">
               <span class="seat-status-dot green"></span>
-              <span>통합 작업실</span>
-              <span class="stage-pill-sub">· 캡틴 포함 10명 착석 / 전체 17명</span>
+              <span id="floorTitle">3층 · 클로드·캡틴</span>
+              <span class="stage-pill-sub" id="floorSub">· 6명 / 전체 17명</span>
+            </div>
+            <div class="floor-tabs" role="tablist" aria-label="층 선택">
+              <button class="floor-tab active" data-floor="3" onclick="setFloor(3)">3F</button>
+              <button class="floor-tab" data-floor="2" onclick="setFloor(2)">2F</button>
+              <button class="floor-tab" data-floor="1" onclick="setFloor(1)">1F</button>
             </div>
           </div>
 
           <!-- Approved Background Image v8 + 10 Seat Hotspots -->
           <div class="scene-frame" id="sceneFrame">
-            <img class="scene-img" src="./office_v8.png" alt="AI 작업팀 통합 작업실" />
+            <img class="scene-img" src="./floor3.jpg" alt="AI 오피스 3층" />
             <div id="hotspotLayer"></div>
           </div>
 
@@ -1329,7 +1341,7 @@
           <!-- Card 3: All 16 Staff Grouped by Team -->
           <div class="side-card grow">
             <div class="side-head">
-              <div class="side-title">👥 직원 목록 <span class="count-pill">17명 · 착석 10</span></div>
+              <div class="side-title">👥 직원 목록 <span class="count-pill">17명 · 3개 층</span></div>
               <button class="side-link" onclick="switchView('team')">조직도 →</button>
             </div>
             <div class="side-list" id="sideStaffList"></div>
@@ -1451,106 +1463,122 @@ const STAFF = [
   {
     no: 1, id: "captain", name: "캡틴", group: "지휘부", dept: "지휘부",
     role: "최종 판단·결재", ai: "본인", pfClass: "pf-self", isCaptain: true,
-    seated: true, seatNo: 1, seat: { left: 61.2, top: 32.0 },
+    floor: 3, seated: true, seatNo: null, seat: { left: 73.3, top: 19.7 },
     status: "green", statusText: "근무 중", bubbleIcon: "⭐", bubbleText: "캡틴석"
   },
   {
     no: 2, id: "seo-jinsu", name: "서진수 실장", group: "지휘부", dept: "지휘부",
     role: "총사령관·비서(접수·등급·배정·최종 검토·기록)", ai: "클로드", pfClass: "pf-claude",
-    seated: true, seatNo: 2, seat: { left: 43.5, top: 51.8 },
+    floor: 3, seated: true, seatNo: null, seat: { left: 43.8, top: 43.2 },
     status: "green", statusText: "업무 중", bubbleIcon: "📐", bubbleText: "총괄·검토"
   },
   {
     no: 3, id: "han-doyun", name: "한도윤 실장", group: "지휘부", dept: "지휘부(구글 사령부)",
     role: "부사령관(대기열 처리, 산하 반 지휘, 총사령관 대행)", ai: "안티그래비티", pfClass: "pf-agy",
-    seated: true, seatNo: 3, seat: { left: 64.4, top: 52.3 },
+    floor: 2, seated: true, seatNo: null, seat: { left: 71.5, top: 22.4 },
     status: "green", statusText: "업무 중", bubbleIcon: "📥", bubbleText: "대기열 지휘"
   },
   {
     no: 4, id: "seo-yuna", name: "서윤아 과장", group: "법무검토팀", dept: "법무검토팀",
     role: "법령 검증 전담(모든 결과의 법령·판례 인용을 법제처 원문 대조)", ai: "클로드", pfClass: "pf-claude",
-    seated: true, seatNo: 4, seat: { left: 48.6, top: 35.2 },
+    floor: 3, seated: true, seatNo: null, seat: { left: 11.3, top: 57.6 },
     status: "yellow", statusText: "대기 · 검토", bubbleIcon: "⚖️", bubbleText: "법령 대조"
   },
   {
     no: 5, id: "kim-taeho", name: "김태호 과장", group: "공사비검토팀", dept: "공사비검토팀",
     role: "단가산출관(내역 비교, 일위대가·단가 계산)", ai: "코덱스", pfClass: "pf-codex",
-    seated: true, seatNo: 5, seat: { left: 62.3, top: 72.6 },
+    floor: 1, seated: true, seatNo: null, seat: { left: 42, top: 61.9 },
     status: "green", statusText: "업무 중", bubbleIcon: "🧮", bubbleText: "단가 산출"
   },
   {
     no: 6, id: "kang-minho", name: "강민호 대리", group: "공사비검토팀", dept: "공사비검토팀",
     role: "계산 검증 전담(다른 방법·계산 코드로 재계산, 결과 첨부)", ai: "코덱스", pfClass: "pf-codex",
-    seated: false, seatNo: null, seat: null,
+    floor: 1, seated: true, seatNo: null, seat: { left: 19.4, top: 37.4 },
     status: "yellow", statusText: "대기 · 검토"
   },
   {
     no: 7, id: "moon-gayoung", name: "문가영 대리", group: "공사비검토팀", dept: "공사비검토팀",
     role: "물량·비목 검토관(누락·중복·과다 후보, 확인 질의서)", ai: "코덱스", pfClass: "pf-codex",
-    seated: false, seatNo: null, seat: null,
+    floor: 1, seated: true, seatNo: null, seat: { left: 72.4, top: 71 },
     status: "yellow", statusText: "대기 · 검토"
   },
   {
     no: 8, id: "choi-hyunwoo", name: "최현우 대리", group: "보고서팀", dept: "보고서팀",
     role: "보고서 작성(개조식 플러그인)", ai: "클로드 + 개조식 플러그인", pfClass: "pf-claude",
-    seated: true, seatNo: 6, seat: { left: 76.0, top: 58.2 },
+    floor: 3, seated: true, seatNo: null, seat: { left: 85.2, top: 63 },
     status: "green", statusText: "업무 중", bubbleIcon: "✍️", bubbleText: "보고서 작성"
   },
   {
     no: 9, id: "han-jiwoo", name: "한지우 과장", group: "보고서팀", dept: "보고서팀",
     role: "보고서 팀장(구성·문체·한글 최종본)", ai: "클로드 + 개조식 플러그인", pfClass: "pf-claude",
-    seated: false, seatNo: null, seat: null,
+    floor: 3, seated: true, seatNo: null, seat: { left: 30.7, top: 69.9 },
     status: "yellow", statusText: "대기 · 검토"
   },
   {
     no: 10, id: "park-jimin", name: "박지민 사원", group: "자료판독팀", dept: "자료판독팀",
     role: "대용량 판독반(시방서·품셈·판례 묶음 발췌)", ai: "안티 자료판독반", pfClass: "pf-agy",
-    seated: true, seatNo: 7, seat: { left: 23.5, top: 59.8 },
+    floor: 2, seated: true, seatNo: null, seat: { left: 18.2, top: 48.6 },
     status: "green", statusText: "업무 중", bubbleIcon: "📄", bubbleText: "대용량 판독"
   },
   {
     no: 11, id: "song-daeun", name: "송다은 사원", group: "검증팀", dept: "검증팀(구글)",
     role: "출처 검증 전담(링크·원문을 열어 해당 문장 대조)", ai: "안티그래비티", pfClass: "pf-agy",
-    seated: false, seatNo: null, seat: null,
+    floor: 2, seated: true, seatNo: null, seat: { left: 77.8, top: 51.8 },
     status: "yellow", statusText: "대기 · 검토"
   },
   {
     no: 12, id: "jeong-haeun", name: "정하은 사원", group: "조사반", dept: "조사반",
     role: "웹·공개 자료·오픈소스 조사", ai: "안티 조사반", pfClass: "pf-agy",
-    seated: true, seatNo: 8, seat: { left: 34.9, top: 72.6 },
+    floor: 2, seated: true, seatNo: null, seat: { left: 42.3, top: 42.2 },
     status: "green", statusText: "업무 중", bubbleIcon: "🔍", bubbleText: "자료 조사"
   },
   {
     no: 13, id: "lee-suyeon", name: "이수연 대리", group: "검증팀", dept: "검증팀",
     role: "반대 검토(코덱스 결과의 틀릴 곳 찾기)·클로드 보고서 숫자 검산", ai: "코덱스", pfClass: "pf-codex",
-    seated: true, seatNo: 9, seat: { left: 53.9, top: 52.3 },
+    floor: 1, seated: true, seatNo: null, seat: { left: 78.4, top: 39 },
     status: "green", statusText: "업무 중", bubbleIcon: "✓", bubbleText: "반대 검토"
   },
   {
     no: 14, id: "yoon-taekyung", name: "윤태경 과장", group: "사옥관리팀", dept: "사옥관리팀",
     role: "팀장(변경 관리·검수·게시)", ai: "클로드", pfClass: "pf-claude",
-    seated: true, seatNo: 10, seat: { left: 31.1, top: 43.8 },
+    floor: 3, seated: true, seatNo: null, seat: { left: 22, top: 34.2 },
     status: "green", statusText: "업무 중", bubbleIcon: "🏛️", bubbleText: "사옥 관리"
   },
   {
     no: 15, id: "oh-serin", name: "오세린 대리", group: "사옥관리팀", dept: "사옥관리팀",
     role: "디자이너(배경·캐릭터·아이콘)", ai: "코덱스", pfClass: "pf-codex",
-    seated: false, seatNo: null, seat: null,
+    floor: 1, seated: true, seatNo: null, seat: { left: 12.5, top: 68.3 },
     status: "yellow", statusText: "대기 · 검토"
   },
   {
     no: 16, id: "bae-junseo", name: "배준서 사원", group: "사옥관리팀", dept: "사옥관리팀",
     role: "앱 개발(화면 코드·캡처)", ai: "안티그래비티", pfClass: "pf-agy",
-    seated: false, seatNo: null, seat: null,
+    floor: 2, seated: true, seatNo: null, seat: { left: 69.1, top: 73.6 },
     status: "green", statusText: "업무 중"
   },
   {
     no: 17, id: "lim-dohyun", name: "임도현 대리", group: "검증팀", dept: "검증팀(구글)",
     role: "반대 검토(구글 결과의 빠진 자료·반대 사례·오래된 정보 찾기)", ai: "안티그래비티", pfClass: "pf-agy",
-    seated: false, seatNo: null, seat: null,
+    floor: 2, seated: true, seatNo: null, seat: { left: 10.4, top: 70.4 },
     status: "yellow", statusText: "대기 · 검토"
   }
 ];
+
+// 층 구성 (2026-11-29 캡틴 지시): 3층 클로드·캡틴, 2층 구글, 1층 코덱스
+const FLOOR_IMG = { 3: "./floor3.jpg", 2: "./floor2.jpg", 1: "./floor1.jpg" };
+const FLOOR_NAME = { 3: "3층 · 클로드·캡틴", 2: "2층 · 구글", 1: "1층 · 코덱스" };
+let CUR_FLOOR = 3;
+function onFloor(s) { return !!(s.seated && s.seat && (s.floor || 3) === CUR_FLOOR); }
+function floorImg(s) { return FLOOR_IMG[s.floor || 3]; }
+function setFloor(n) {
+  CUR_FLOOR = n;
+  const img = document.querySelector(".scene-img"); if (img) { img.src = FLOOR_IMG[n]; img.alt = "AI 오피스 " + n + "층"; }
+  document.querySelectorAll(".floor-tab").forEach(b => b.classList.toggle("active", +b.dataset.floor === n));
+  const t = document.getElementById("floorTitle"); if (t) t.textContent = FLOOR_NAME[n];
+  const sub = document.getElementById("floorSub"); if (sub) sub.textContent = "· " + STAFF.filter(onFloor).length + "명 / 전체 " + STAFF.length + "명";
+  try { sessionStorage.setItem("aiOfficeFloor", String(n)); } catch (e) {}
+  renderHotspots();
+}
 
 /* Exact CSS background-position crop for 1678x937 image at background-size: 1050% auto */
 function getBustCropPos(seat) {
@@ -1634,17 +1662,17 @@ function renderTopbar() {
 
 function renderHotspots() {
   const layer = document.getElementById("hotspotLayer");
-  const seated = STAFF.filter(s => s.seated && s.seat);
+  const seated = STAFF.filter(onFloor);
   layer.innerHTML = seated.map(s => `
     <button
       class="seat-hotspot ${s.isCaptain ? "captain" : ""} ${state.selectedStaffId === s.id ? "selected" : ""}"
       style="left:${s.seat.left}%; top:${s.seat.top}%;"
       onclick="selectStaff('${s.id}')"
-      aria-label="${s.seatNo}번 좌석 ${s.name} (${s.role})"
+      aria-label="${s.floor}층 ${s.name} (${s.role})"
     >
       <span class="seat-bubble">
         <span class="seat-status-dot ${s.status}"></span>
-        <span>${s.bubbleIcon} ${s.bubbleText}</span>
+        <span>${s.bubbleIcon || "•"} ${s.bubbleText || String(s.role).split("(")[0].slice(0, 10)}</span>
       </span>
       <span class="seat-name-tag">${s.name}</span>
     </button>
@@ -1661,7 +1689,7 @@ function renderProfileCard() {
   card.classList.add("open");
 
   const avatarHtml = s.seated && s.seat
-    ? `<div class="pixel-bust" style="background-position:${getBustCropPos(s.seat)};" title="${s.name} 픽셀 흉상"></div>`
+    ? `<div class="pixel-bust" style="background-image:url('${floorImg(s)}');background-position:${getBustCropPos(s.seat)};" title="${s.name} 픽셀 흉상"></div>`
     : `<div class="pixel-bust monogram" title="${s.name}">${getInitialChar(s.name)}</div>`;
 
   if (s.isCaptain) {
@@ -1774,7 +1802,7 @@ function renderSidebarStaff() {
       </div>
       ${members.map(s => {
         const avatarHtml = s.seated && s.seat
-          ? `<div class="staff-avatar-sm" style="background-position:${getBustCropPos(s.seat)};"></div>`
+          ? `<div class="staff-avatar-sm" style="background-image:url('${floorImg(s)}');background-position:${getBustCropPos(s.seat)};"></div>`
           : `<div class="staff-avatar-sm monogram">${getInitialChar(s.name)}</div>`;
         return `
           <div class="staff-row ${state.selectedStaffId === s.id ? "selected" : ""}" onclick="selectStaff('${s.id}')">
@@ -1946,7 +1974,7 @@ function renderTeam() {
         <div class="team-section-grid">
           ${members.map(s => {
             const avatarHtml = s.seated && s.seat
-              ? `<div class="staff-avatar-sm" style="width:42px; height:42px; background-position:${getBustCropPos(s.seat)};"></div>`
+              ? `<div class="staff-avatar-sm" style="width:42px; height:42px; background-image:url('${floorImg(s)}');background-position:${getBustCropPos(s.seat)};"></div>`
               : `<div class="staff-avatar-sm monogram" style="width:42px; height:42px; font-size:14px;">${getInitialChar(s.name)}</div>`;
             return `
               <div class="member-card">
@@ -2291,14 +2319,14 @@ renderHotspots = function () {
   _baseHotspots();
   const fx = fxLayer(); if (!fx) return;
   fx.querySelectorAll(".fx-glow, .fx-stamp").forEach(n => n.remove());
-  STAFF.filter(s => s.seated && s.seat && !s.isCaptain && s.status === "green").forEach(s => {
+  STAFF.filter(s => onFloor(s) && !s.isCaptain && s.status === "green").forEach(s => {
     const g = document.createElement("span"); g.className = "fx-glow";
     g.style.left = s.seat.left + "%"; g.style.top = (s.seat.top + 3.5) + "%";
     g.style.animationDelay = (Math.random() * 3).toFixed(2) + "s";
     fx.appendChild(g);
   });
   document.querySelectorAll(".seat-hotspot").forEach((btn, i) => {
-    const seated = STAFF.filter(s => s.seated && s.seat)[i];
+    const seated = STAFF.filter(onFloor)[i];
     if (seated && !seated.isCaptain && seated.status === "green") {
       const b = btn.querySelector(".seat-bubble");
       if (b && !b.querySelector(".typing")) b.insertAdjacentHTML("beforeend", `<span class="typing" aria-hidden="true"><i></i><i></i><i></i></span>`);
@@ -2346,6 +2374,8 @@ function flyPlane() {
   const fx = fxLayer(); if (!fx || !document.getElementById("view-office").classList.contains("active")) return;
   const routes = planeRoutes(); const [fromId, toId] = routes[Math.floor(Math.random() * routes.length)];
   const a = seatOf(fromId), b = seatOf(toId); if (!a || !b) return;
+  const fa = STAFF.find(x => x.id === fromId), fb = STAFF.find(x => x.id === toId);
+  if (!onFloor(fa) || !onFloor(fb)) return;                                   // 같은 층 안에서만 날림
   const p = document.createElement("span"); p.className = "fx-plane"; p.setAttribute("aria-hidden", "true");
   p.innerHTML = `<svg viewBox="0 0 16 16" width="100%" height="100%"><path d="M1 8 L15 2 L10 14 L8 9 Z" fill="#ffffff" stroke="#2b3a44" stroke-width="1.2" stroke-linejoin="round"/><path d="M8 9 L15 2" stroke="#2b3a44" stroke-width="1"/></svg>`;
   fx.appendChild(p);
@@ -2940,6 +2970,8 @@ async function requestUsageRefresh() {
   } catch (e) {}
 }
 setTimeout(requestUsageRefresh, 3000);
+// 새로고침해도 보던 층 유지
+(function restoreFloor() { let f = 3; try { f = +sessionStorage.getItem("aiOfficeFloor") || 3; } catch (e) {} if (f !== 3) setTimeout(() => setFloor(f), 0); })();
 
 // 4) 직원 제자리 움직임(최소화, 2026-11-29 캡틴 결정): 배경 그림의 각 직원 윗몸을 같은 그림 조각으로 덮고
 //    숨쉬기처럼 1~2px 오르내리게 한다. 가끔 고개를 아주 살짝 돌린다. 자리 이동은 하지 않는다.
