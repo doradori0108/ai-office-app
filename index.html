@@ -1140,6 +1140,22 @@
   .order-alert-mini { cursor: pointer; border-left: 3px solid var(--teal); }
   .order-alert-mini.need-ask { border-left-color: var(--amber); background: rgba(245, 158, 11, 0.1); }
   .order-alert-mini.need-review { border-left-color: var(--teal); background: rgba(45, 212, 191, 0.09); }
+  /* A-029: 자료집 접고 펴는 목록 */
+  #lawGrid.lib-wrap { display: flex; flex-direction: column; gap: 10px; }
+  .lib-cat, .lib-fam, .lib-item { display: block; }
+  .lib-cat > summary, .lib-fam > summary, .lib-item > summary { list-style: none; display: flex; align-items: center; gap: 8px; cursor: pointer; padding: 8px 4px; border-radius: 8px; }
+  .lib-cat > summary::-webkit-details-marker, .lib-fam > summary::-webkit-details-marker, .lib-item > summary::-webkit-details-marker { display: none; }
+  .lib-cat > summary:hover, .lib-fam > summary:hover, .lib-item > summary:hover { background: var(--bg-card-hover); }
+  .lib-cat-name { font-size: 15px; font-weight: 800; }
+  .lib-fam { margin-left: 14px; border-left: 1px solid var(--border); padding-left: 8px; }
+  .lib-fam > summary { font-weight: 700; }
+  .lib-item { margin-left: 18px; }
+  .lib-meta { margin-left: auto; font-size: 11px; color: var(--text-muted); text-align: right; }
+  .lib-plus { width: 18px; height: 18px; flex-shrink: 0; border-radius: 5px; border: 1px solid var(--border); display: inline-grid; place-items: center; font-size: 13px; line-height: 1; color: var(--sage); }
+  .lib-plus::before { content: "+"; }
+  details[open] > summary > .lib-plus::before { content: "−"; }
+  .lib-kv { margin: 4px 0 10px 26px; }
+  .lib-file { font-family: ui-monospace, Consolas, monospace; font-size: 11px; word-break: break-all; }
 
   /* 깃허브 지휘 앱: 열쇠 입력 화면 */
   .gh-key { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 16px; background: rgba(10, 14, 17, 0.82); }
@@ -2571,6 +2587,55 @@ const _connectDecisions = connectDecisions;
   for (let i = 0; i < 40 && !decisionsDb; i++) await new Promise(r => setTimeout(r, 250));
   connectOrders();
 })();
+
+/* ===== A-029: '법령' → '자료집', 접고 펴는 목록(대분류 → 법령 → 법률·시행령·시행규칙·별표) ===== */
+(function renameLawMenu() {
+  const btn = document.querySelector('.rail-btn[data-view="law"]');
+  if (btn) { btn.title = "자료집"; const l = btn.querySelector(".rail-label"); if (l) l.textContent = "자료집"; const i = btn.querySelector(".rail-icon"); if (i) i.textContent = "📚"; }
+  const t = document.querySelector("#view-law .page-title"); if (t) t.textContent = "📚 자료집";
+  const s = document.querySelector("#view-law .page-sub"); if (s) s.textContent = "AI 오피스가 참고하는 자료 목록입니다. ＋를 눌러 펼쳐 보세요. (원문은 PC의 02_자료 폴더)";
+})();
+function lawFamily(name) {
+  const n = plain(name);
+  if (/국가를 당사자로 하는 계약|국가계약법/.test(n)) return "국가계약법";
+  return n.replace(/\s*(시행령|시행규칙).*$/, "").replace(/\s*\(.*\)$/, "") || "기타";
+}
+function lawKind(name) {
+  const n = plain(name);
+  if (/별표|별지/.test(n)) return { label: "별표·별지서식", order: 4 };
+  if (/시행규칙/.test(n)) return { label: "시행규칙", order: 3 };
+  if (/시행령/.test(n)) return { label: "시행령", order: 2 };
+  return { label: "법률", order: 1 };
+}
+renderLaws = function () {
+  const laws = state.data.laws || [];
+  const grid = document.getElementById("lawGrid"); if (!grid) return;
+  grid.classList.add("lib-wrap");
+  if (!laws.length) { grid.innerHTML = `<div class="panel-card"><div class="s-empty">등록된 자료가 없습니다.</div></div>`; return; }
+  const tree = {};
+  laws.forEach(l => {
+    const cat = l.category || "국가법령", fam = l.family || lawFamily(l.name), k = lawKind(l.name);
+    ((tree[cat] = tree[cat] || {})[fam] = tree[cat][fam] || []).push({ ...l, kind: k });
+  });
+  const item = l => `<details class="lib-item"><summary><span class="lib-plus" aria-hidden="true"></span><b>${escHtml(l.kind.label)}</b><span class="lib-meta">시행 ${escHtml(plain(l.effectiveDate))}</span></summary>
+      <div class="kv-grid lib-kv">
+        <div class="kv-k">정식 이름</div><div class="kv-v">${escHtml(plain(l.name))}</div>
+        <div class="kv-k">공포번호</div><div class="kv-v">${escHtml(plain(l.promNo))}</div>
+        <div class="kv-k">수록 범위</div><div class="kv-v">${escHtml(plain(l.scope))}</div>
+        <div class="kv-k">시행예정</div><div class="kv-v">${escHtml(plain(l.upcoming))}</div>
+        <div class="kv-k">PC 파일</div><div class="kv-v lib-file">02_자료\\법령\\${escHtml(plain(l.file))}</div>
+        <div class="kv-k">확인일</div><div class="kv-v">${escHtml(plain(l.checkedAt))}</div>
+      </div></details>`;
+  grid.innerHTML = Object.keys(tree).map(cat => {
+    const fams = tree[cat]; const count = Object.values(fams).reduce((a, b) => a + b.length, 0);
+    return `<details class="lib-cat panel-card"><summary><span class="lib-plus" aria-hidden="true"></span><span class="lib-cat-name">${escHtml(cat)}</span><span class="lib-meta">${Object.keys(fams).length}종 · ${count}건</span></summary>
+      ${Object.keys(fams).map(fam => {
+        const items = fams[fam].sort((a, b) => a.kind.order - b.kind.order);
+        return `<details class="lib-fam"><summary><span class="lib-plus" aria-hidden="true"></span><span>${escHtml(fam)}</span><span class="lib-meta">${items.map(i => i.kind.label).join(" · ")}</span></summary>${items.map(item).join("")}</details>`;
+      }).join("")}
+    </details>`;
+  }).join("");
+};
 
 /* ===== A-006: 상단 사용량을 %로 표시 (dashboard_data.json의 usagePct) ===== */
 const _countTopbar = renderTopbar;
