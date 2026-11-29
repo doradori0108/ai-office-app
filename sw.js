@@ -1,4 +1,4 @@
-const SW_VERSION = "2026-11-29-3";
+const SW_VERSION = "2026-11-29-4";
 // AI 사옥 지휘 앱 서비스 워커: 홈 화면 설치 + 결재 알림 받기. 화면·데이터는 저장(캐시)하지 않는다.
 self.addEventListener("install", () => self.skipWaiting());
 self.addEventListener("activate", e => e.waitUntil(self.clients.claim()));
