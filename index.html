@@ -2641,6 +2641,36 @@ async function onInstallClick() {
 })();
 if ("serviceWorker" in navigator) { navigator.serviceWorker.register("./sw.js").catch(() => {}); }
 
+// 1-1) 새로고침해도 보던 화면·탭·스크롤 위치 유지 (2026-11-29 캡틴 지시)
+const VIEW_KEY = "aiOfficeView", DESK_KEY = "aiOfficeDesk", SCROLL_KEY = "aiOfficeScroll";
+const ss = { get(k) { try { return sessionStorage.getItem(k); } catch (e) { return null; } }, set(k, v) { try { sessionStorage.setItem(k, v); } catch (e) {} } };
+const _switchViewBase = switchView;
+switchView = function (v) { _switchViewBase(v); ss.set(VIEW_KEY, v); try { history.replaceState(null, "", "#" + v); } catch (e) {} };
+const _setDeskBase = setDeskFilter;
+setDeskFilter = function (m) { _setDeskBase(m); ss.set(DESK_KEY, m); };
+function currentScroll() {
+  const v = document.querySelector(".view.active"); const w = v && v.querySelector(".page-wrap");
+  return { view: v ? v.id : "", inner: w ? w.scrollTop : 0, page: (document.scrollingElement || document.documentElement).scrollTop };
+}
+let scrollTimer = 0, userMoved = false;
+addEventListener("scroll", () => { userMoved = true; clearTimeout(scrollTimer); scrollTimer = setTimeout(() => ss.set(SCROLL_KEY, JSON.stringify(currentScroll())), 200); }, true);
+addEventListener("pagehide", () => ss.set(SCROLL_KEY, JSON.stringify(currentScroll())));
+function restoreScroll() {
+  if (userMoved) return;
+  let s = null; try { s = JSON.parse(ss.get(SCROLL_KEY) || "null"); } catch (e) {}
+  const v = document.querySelector(".view.active"); if (!s || !v || s.view !== v.id) return;
+  const w = v.querySelector(".page-wrap"); if (w) w.scrollTop = s.inner;
+  (document.scrollingElement || document.documentElement).scrollTop = s.page;
+  userMoved = false;
+}
+(function restoreView() {
+  const fromHash = (location.hash || "").replace("#", "");
+  const view = (fromHash && document.getElementById("view-" + fromHash)) ? fromHash : ss.get(VIEW_KEY);
+  const desk = ss.get(DESK_KEY); if (desk === "done" || desk === "pending") _setDeskBase(desk);
+  const apply = () => { if (view && document.getElementById("view-" + view)) _switchViewBase(view); restoreScroll(); };
+  setTimeout(apply, 0); setTimeout(apply, 900); setTimeout(() => { restoreScroll(); userMoved = true; }, 2500);
+})();
+
 // 2) 최신 현황 다시 읽기: 앱을 열 때·화면으로 돌아올 때·2분마다(보이는 동안)
 let lastDataLoad = 0;
 async function reloadDashboard(force) {
