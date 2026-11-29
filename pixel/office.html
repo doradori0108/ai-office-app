@@ -87,7 +87,7 @@ function route(f,from,to){ const [fx,fy]=from,[tx,ty]=to, s=[];
 class Person{
   constructor(s,img){Object.assign(this,s); this.img=img; this.home=s.f; this.floor=s.f; this.queue=[]; this.dir='down'; this.t=Math.random()*5; this.bubble=''; this.busy=false; this.gen=0; this.liveText=''; this.wait=1+Math.random()*4;
     const p=s.seat||freeSpot(s.f); this.x=p[0]; this.y=p[1];}
-  path(pt){ this.queue=route(this.floor,[this.x,this.y],pt); }
+  path(pt){ this.sitting=false; this.queue=route(this.floor,[this.x,this.y],pt); }
   update(dt){
     if(this.queue.length){ const [tx,ty]=this.queue[0]; const dx=tx-this.x, dy=ty-this.y, d=Math.hypot(dx,dy), sp=48*dt;
       if(d<=sp){this.x=tx;this.y=ty;this.queue.shift(); if(!this.queue.length&&this.onArrive){const f=this.onArrive;this.onArrive=null;f();}}
@@ -98,7 +98,9 @@ class Person{
   }
   z(){ const s=this.seat; return this.y+(s&&Math.abs(this.x-s[0])<4&&Math.abs(this.y-s[1])<4?-60:0); }
   draw(){ const row=this.moving?2:1; const fr=Math.floor(this.t*(this.moving?10:5))%6; const col=DIR[this.working?'up':this.dir]*6+fr;
-    ctx.drawImage(this.img,col*32,row*64,32,64,Math.round(this.x-16),Math.round(this.y-58),32,64);
+    const sit=this.sitting&&!this.moving, oy=sit?5:0;
+    ctx.drawImage(this.img,col*32,row*64,32,64,Math.round(this.x-16),Math.round(this.y-58+oy),32,64);
+    if(sit) ctx.drawImage(chairImg,Math.round(this.x-12),Math.round(this.y-24),24,28); // 의자 등받이가 허리 아래를 가려 앉은 모습
   }
   drawBubble(){
     if(this.bubble){ ctx.font='bold 10px "Malgun Gothic",sans-serif'; const w=ctx.measureText(this.bubble).width+10, bx=Math.round(Math.min(W-w-2,Math.max(2,this.x-w/2)));
@@ -116,7 +118,9 @@ async function goTo(p,f,pt){
     p.floor=f; p.x=ELEV[0]; p.y=ELEV[1]; elevOpen[f]=.8; p.hidden=false; p.dir='up'; }
   await move(p,pt); }
 async function say(p,text,sec){ p.bubble=text; await sleep(sec); if(p.bubble===text) p.bubble=''; }
-async function task(p,f,pt,text,sec){ p.busy=true; await goTo(p,f,pt||p.desk); p.working=true; await say(p,text,sec); p.working=false; }
+const NOSIT={ohserin:1}; // 이젤 앞은 서서 작업
+const canSit=(p,pt)=>!pt&&!p.seat&&!NOSIT[p.id];
+async function task(p,f,pt,text,sec){ p.busy=true; await goTo(p,f,pt||p.desk); p.working=true; p.sitting=canSit(p,pt); await say(p,text,sec); p.working=false; p.sitting=false; }
 async function release(...ps){ await Promise.all(ps.map(async p=>{ if(p.floor!==p.home || p.seat) await goTo(p,p.home,p.seat||freeSpot(p.home,p)); p.busy=false; p.wait=Math.random()*2; })); }
 async function meet(sj){ if(sj.busy) return; sj.busy=true; sj.meeting=true; await goTo(sj,3,sj.desk); sj.dir='down'; sj.working=false; }
 const running={1:false,2:false,3:false};
@@ -154,7 +158,7 @@ const SCEN={
    log('<b>3층</b> 코덱스 검토표가 총사령관 쪽에 도착했습니다.'); release(th,gy,mh,sy,sr); }
 };
 async function scenario(f){ if(running[f]) return; running[f]=true; try{ await SCEN[f](); } finally{ running[f]=false; } }
-let last=0, bg={}, propImg={}, BUB=[];
+let last=0, bg={}, propImg={}, BUB=[], chairImg;
 function frame(ts){ const raw=Math.min(60,(ts-last)/1000||0); last=ts; // 화면이 잠시 멈춰도 실제 시간만큼 따라잡음
   if(!paused){ let r=raw; while(r>0){ const dt=Math.min(.1,r); r-=dt; clock+=dt;
       timers=timers.filter(t=>{ if(clock>=t.at){t.r(); return false;} return true; });
@@ -169,6 +173,7 @@ function frame(ts){ const raw=Math.min(60,(ts-last)/1000||0); last=ts; // 화면
   requestAnimationFrame(frame);}
 (async()=>{
   for(const f of [1,2,3]){ const [b,p,j]=await Promise.all([load(`floor${f}_bg.png`),load(`floor${f}_props.png`),fetch(`floor${f}_props.json`).then(r=>r.json())]); bg[f]=b; propImg[f]=p; FL[f].props=j; }
+  chairImg=await load('chair.png');
   for(const s of STAFF){ people[s.id]=new Person(s,await load('../sprites/'+s.id+'.png')); }
   requestAnimationFrame(frame); READY=true;
   if(LIVE){ if(PENDING) pixelSetBusy(PENDING); return; }
@@ -184,10 +189,10 @@ const REPORT_UP={ handoyun:1, moongayoung:1 }; // 일이 끝나면 3층에 결�
 const short=t=>{ t=String(t||'').replace(/^\[[^\]]+\]\s*/,''); return t.length>14?t.slice(0,14)+'…':t; };
 async function startWork(p){ const g=++p.gen; p.busy=true;
   if(p.id==='seojinsu'){ await goTo(p,3,PT.capfront); if(g!==p.gen) return; await say(p,'지시 접수',2); if(g!==p.gen) return; }
-  if(!p.seat){ await goTo(p,p.home,SPOT[p.id]||p.desk); if(g!==p.gen) return; p.working=true; }
+  if(!p.seat){ await goTo(p,p.home,SPOT[p.id]||p.desk); if(g!==p.gen) return; p.working=true; p.sitting=canSit(p,SPOT[p.id]); }
   else { await goTo(p,p.home,p.seat); if(g!==p.gen) return; p.dir='down'; }
   p.bubble=short(p.liveText); }
-async function stopWork(p){ const g=++p.gen; p.working=false; p.bubble='';
+async function stopWork(p){ const g=++p.gen; p.working=false; p.sitting=false; p.bubble='';
   if(REPORT_UP[p.id]){ await Promise.all([goTo(p,3,PT.jinsuFront), meet(people.seojinsu)]); if(g!==p.gen) return; p.dir='up';
     await say(p,'결과 올립니다',3); await say(people.seojinsu,'받았습니다',2); if(people.seojinsu.meeting){people.seojinsu.busy=false;people.seojinsu.meeting=false;} }
   if(g!==p.gen) return; await release(p); }

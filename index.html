@@ -1845,8 +1845,8 @@ function renderProfileCard() {
   card.classList.add("open");
 
   const avatarHtml = s.seated && s.seat
-    ? `<div class="pixel-bust" style="background-image:url('${floorImg(s)}');background-position:${getBustCropPos(s.seat)};" title="${s.name} 픽셀 흉상"></div>`
-    : `<div class="pixel-bust monogram" title="${s.name}">${getInitialChar(s.name)}</div>`;
+    ? `<div data-sid="${s.id}" class="pixel-bust" style="background-image:url('${floorImg(s)}');background-position:${getBustCropPos(s.seat)};" title="${s.name} 픽셀 흉상"></div>`
+    : `<div data-sid="${s.id}" class="pixel-bust monogram" title="${s.name}">${getInitialChar(s.name)}</div>`;
 
   if (s.isCaptain) {
     card.innerHTML = `
@@ -1956,8 +1956,8 @@ function renderSidebarStaff() {
     return `
       ${members.map(s => {
         const avatarHtml = s.seated && s.seat
-          ? `<div class="staff-avatar-sm" style="background-image:url('${floorImg(s)}');background-position:${getBustCropPos(s.seat)};"></div>`
-          : `<div class="staff-avatar-sm monogram">${getInitialChar(s.name)}</div>`;
+          ? `<div data-sid="${s.id}" class="staff-avatar-sm" style="background-image:url('${floorImg(s)}');background-position:${getBustCropPos(s.seat)};"></div>`
+          : `<div data-sid="${s.id}" class="staff-avatar-sm monogram">${getInitialChar(s.name)}</div>`;
         return `
           <div class="staff-row ${state.selectedStaffId === s.id ? "selected" : ""}" onclick="selectStaff('${s.id}')">
             ${avatarHtml}
@@ -2128,8 +2128,8 @@ function renderTeam() {
         <div class="team-section-grid">
           ${members.map(s => {
             const avatarHtml = s.seated && s.seat
-              ? `<div class="staff-avatar-sm" style="width:42px; height:42px; background-image:url('${floorImg(s)}');background-position:${getBustCropPos(s.seat)};"></div>`
-              : `<div class="staff-avatar-sm monogram" style="width:42px; height:42px; font-size:14px;">${getInitialChar(s.name)}</div>`;
+              ? `<div data-sid="${s.id}" class="staff-avatar-sm" style="width:42px; height:42px; background-image:url('${floorImg(s)}');background-position:${getBustCropPos(s.seat)};"></div>`
+              : `<div data-sid="${s.id}" class="staff-avatar-sm monogram" style="width:42px; height:42px; font-size:14px;">${getInitialChar(s.name)}</div>`;
             return `
               <div class="member-card">
                 ${avatarHtml}
@@ -3560,19 +3560,39 @@ async function uploadOrderAttachments(id, obj) {
   return { ...obj, attachments: list, where: obj.where || (yellow ? "PC 필요" : obj.where) };
 }
 // 8) 픽셀 사옥 (2026-11-30 캡틴 지시): 층 그림 대신 걸어 다니는 픽셀 사무실(pixel/office.html)을 띄우고,
-//    실제 지시 상태(busyMap)를 넘겨 직원이 자리로 가서 일하고, 끝나면 결과를 들고 3층으로 올라가게 한다.
+//    실제 지시 상태(busyMap)를 넘겨 직원이 자리에 앉아 일하고, 끝나면 결과를 들고 3층으로 올라가게 한다.
+//    화면 모양은 캡틴이 고른다: 픽셀(기본) / 만화(예전 그림). 이 기기에 저장.
 //    그림: LimeZu "Modern Interiors"(유료 구매, 원본 팩은 올리지 않음. 합성한 직원·잘라 낸 가구만 사용).
+const STYLE_KEY = "aiOfficeStyle";
+function officeStyle() { try { return localStorage.getItem(STYLE_KEY) === "cartoon" ? "cartoon" : "pixel"; } catch (e) { return "pixel"; } }
+const PIXEL_ON = officeStyle() === "pixel";
+function toggleOfficeStyle() {
+  const next = PIXEL_ON ? "cartoon" : "pixel";
+  try { localStorage.setItem(STYLE_KEY, next); } catch (e) {}
+  location.reload();
+}
 (function pixelStyle() {
   const st = document.createElement("style");
   st.textContent = `.scene-frame.pixel{aspect-ratio:768/448;width:min(100%,calc((100vh - 84px)*768/448))}
 .scene-frame.pixel .scene-img,.scene-frame.pixel #hotspotLayer,.scene-frame.pixel #fxLayer,.scene-frame.pixel #idleLayer{display:none!important}
 #pixelOffice{position:absolute;inset:0;width:100%;height:100%;border:0;display:block;background:transparent}
-.pixel-credit{position:absolute;right:6px;bottom:4px;font-size:10px;color:#ffffffb0;text-shadow:0 1px 2px #000a;pointer-events:none;z-index:3}`;
+.pixel-credit{position:absolute;right:6px;bottom:4px;font-size:10px;color:#ffffffb0;text-shadow:0 1px 2px #000a;pointer-events:none;z-index:3}
+.style-btn{margin-left:6px;border:1px solid #ffffff2a;background:#ffffff12;color:inherit;border-radius:999px;padding:4px 10px;font-size:12px;cursor:pointer;white-space:nowrap}
+.px-face{background-color:#e9eef5!important;background-repeat:no-repeat!important;image-rendering:pixelated}`;
   document.head.appendChild(st);
+})();
+// 층 버튼 옆에 모양 바꾸기 버튼
+(function addStyleBtn() {
+  const tab = document.querySelector(".floor-tab"); if (!tab || document.getElementById("styleBtn")) return;
+  const b = document.createElement("button"); b.id = "styleBtn"; b.type = "button"; b.className = "style-btn";
+  b.textContent = PIXEL_ON ? "🎨 만화로 보기" : "👾 픽셀로 보기";
+  b.title = "사무실 그림 모양 바꾸기(이 기기에 저장)"; b.onclick = toggleOfficeStyle;
+  tab.parentElement.appendChild(b);
 })();
 const PIXEL_ID = id => id === "lim-dohyun" ? "imdohyun" : String(id).replace(/-/g, "");
 const APP_ID = {}; STAFF.forEach(s => { APP_ID[PIXEL_ID(s.id)] = s.id; });
 function pixelFrame() {
+  if (!PIXEL_ON) return null;
   const frame = document.getElementById("sceneFrame"); if (!frame) return null;
   let f = document.getElementById("pixelOffice");
   if (!f) {
@@ -3597,14 +3617,25 @@ const _sfPix = setFloor; setFloor = function (n) { _sfPix(n); pixelSync(); };
 const _raPix = renderAll; renderAll = function () { _raPix.apply(this, arguments); pixelSync(); };
 const _roPix = renderOrders; renderOrders = function () { _roPix.apply(this, arguments); pixelSync(); };
 setTimeout(pixelFrame, 0); setInterval(pixelSync, 15000);
-// 프로필 카드 얼굴: 픽셀 직원 그림의 앞모습
-const _rpcPix = renderProfileCard;
-renderProfileCard = function () {
-  _rpcPix.apply(this, arguments);
-  const b = document.querySelector("#profileCard .pixel-bust"); if (!b || !state.selectedStaffId) return;
-  b.classList.remove("monogram"); b.textContent = "";
-  b.style.cssText = `background-image:url('./sprites/${PIXEL_ID(state.selectedStaffId)}.png');background-size:1536px auto;background-position:-196px -46px;background-color:#e9eef5;`;
-};
+// 얼굴 칸(프로필 카드·이 층 직원·조직도): 픽셀 모드면 픽셀 직원 그림의 앞모습 얼굴로 바꾼다.
+// 그림 한 칸 32x64 중 앞모습은 x=96, 얼굴은 대략 x 98~126, y 23~51(28px 정사각형).
+function pixelFaces(root) {
+  if (!PIXEL_ON) return;
+  (root || document).querySelectorAll("[data-sid]").forEach(el => {
+    const w = el.offsetWidth || parseInt(el.style.width) || 30; if (el.dataset.pxw === String(w)) return;
+    const k = w / 28; el.dataset.pxw = String(w);
+    el.classList.remove("monogram"); el.classList.add("px-face"); el.textContent = "";
+    el.style.backgroundImage = `url('./sprites/${PIXEL_ID(el.dataset.sid)}.png')`;
+    el.style.backgroundSize = `${768 * k}px auto`;
+    el.style.backgroundPosition = `-${98 * k}px -${23 * k}px`;
+  });
+}
+if (PIXEL_ON) {
+  let pend = false;
+  new MutationObserver(() => { if (pend) return; pend = true; requestAnimationFrame(() => { pend = false; pixelFaces(); }); })
+    .observe(document.body, { childList: true, subtree: true });
+  setTimeout(pixelFaces, 0);
+}
 
 initApp();
 </script>
