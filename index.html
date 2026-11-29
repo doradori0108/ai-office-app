@@ -3559,6 +3559,53 @@ async function uploadOrderAttachments(id, obj) {
   inp.value = ""; const l = document.getElementById("orderFileList"); if (l) l.textContent = "📎 올림: " + list.map(x => x.name).join(", ");
   return { ...obj, attachments: list, where: obj.where || (yellow ? "PC 필요" : obj.where) };
 }
+// 8) 픽셀 사옥 (2026-11-30 캡틴 지시): 층 그림 대신 걸어 다니는 픽셀 사무실(pixel/office.html)을 띄우고,
+//    실제 지시 상태(busyMap)를 넘겨 직원이 자리로 가서 일하고, 끝나면 결과를 들고 3층으로 올라가게 한다.
+//    그림: LimeZu "Modern Interiors"(유료 구매, 원본 팩은 올리지 않음. 합성한 직원·잘라 낸 가구만 사용).
+(function pixelStyle() {
+  const st = document.createElement("style");
+  st.textContent = `.scene-frame.pixel{aspect-ratio:768/448;width:min(100%,calc((100vh - 84px)*768/448))}
+.scene-frame.pixel .scene-img,.scene-frame.pixel #hotspotLayer,.scene-frame.pixel #fxLayer,.scene-frame.pixel #idleLayer{display:none!important}
+#pixelOffice{position:absolute;inset:0;width:100%;height:100%;border:0;display:block;background:transparent}
+.pixel-credit{position:absolute;right:6px;bottom:4px;font-size:10px;color:#ffffffb0;text-shadow:0 1px 2px #000a;pointer-events:none;z-index:3}`;
+  document.head.appendChild(st);
+})();
+const PIXEL_ID = id => id === "lim-dohyun" ? "imdohyun" : String(id).replace(/-/g, "");
+const APP_ID = {}; STAFF.forEach(s => { APP_ID[PIXEL_ID(s.id)] = s.id; });
+function pixelFrame() {
+  const frame = document.getElementById("sceneFrame"); if (!frame) return null;
+  let f = document.getElementById("pixelOffice");
+  if (!f) {
+    frame.classList.add("pixel");
+    f = document.createElement("iframe"); f.id = "pixelOffice"; f.title = "AI 오피스 픽셀 사무실";
+    f.src = "./pixel/office.html?embed=1&f=" + CUR_FLOOR; frame.insertBefore(f, frame.firstChild);
+    f.addEventListener("load", () => { pixelSync(); setTimeout(pixelSync, 1500); });
+    const c = document.createElement("span"); c.className = "pixel-credit"; c.textContent = "그림 LimeZu · Modern Interiors"; frame.appendChild(c);
+  }
+  return f;
+}
+function pixelSync() {
+  const f = document.getElementById("pixelOffice"), w = f && f.contentWindow; if (!w || !w.pixelSetBusy) return;
+  const m = {}, b = busyMap(); Object.keys(b).forEach(k => { m[PIXEL_ID(k)] = b[k]; });
+  try { w.pixelSetFloor(CUR_FLOOR); w.pixelSetBusy(m); } catch (e) {}
+}
+window.addEventListener("message", e => {
+  if (e.origin !== location.origin || !e.data || !e.data.pixelPick) return;
+  const id = APP_ID[e.data.pixelPick]; if (id) selectStaff(id);
+});
+const _sfPix = setFloor; setFloor = function (n) { _sfPix(n); pixelSync(); };
+const _raPix = renderAll; renderAll = function () { _raPix.apply(this, arguments); pixelSync(); };
+const _roPix = renderOrders; renderOrders = function () { _roPix.apply(this, arguments); pixelSync(); };
+setTimeout(pixelFrame, 0); setInterval(pixelSync, 15000);
+// 프로필 카드 얼굴: 픽셀 직원 그림의 앞모습
+const _rpcPix = renderProfileCard;
+renderProfileCard = function () {
+  _rpcPix.apply(this, arguments);
+  const b = document.querySelector("#profileCard .pixel-bust"); if (!b || !state.selectedStaffId) return;
+  b.classList.remove("monogram"); b.textContent = "";
+  b.style.cssText = `background-image:url('./sprites/${PIXEL_ID(state.selectedStaffId)}.png');background-size:1536px auto;background-position:-196px -46px;background-color:#e9eef5;`;
+};
+
 initApp();
 </script>
 </body>
