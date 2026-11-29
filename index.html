@@ -1192,7 +1192,11 @@
   .of-msg.me { border-color: #ffcf7a; } .of-msg.cmd { border-color: #9fdbc5; } .of-msg.agy { border-color: #8fb8ff; }
   .of-msg-head { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; color: #a9b4bb; margin-bottom: 4px; }
   .of-foot { border-top: 1px solid rgba(255,255,255,.1); padding: 10px 14px; display: grid; gap: 8px; }
-  .of-foot textarea { width: 100%; }</style>
+  .of-foot textarea { width: 100%; }  .of-fig { margin: 0 0 12px; background: #fff; border-radius: 10px; padding: 8px; }
+  .of-fig img { display: block; width: 100%; height: auto; }
+  .of-fig figcaption { color: #333; font-size: 12px; margin-top: 6px; text-align: center; }
+  .of-fig-wait { color: #555; font-size: 13px; padding: 20px; text-align: center; }
+  .of-dl { display: block; width: 100%; text-align: left; margin: 0 0 6px; border-color: rgba(159, 219, 197, .5) !important; color: #c8efe0 !important; }</style>
 </head>
 <body>
 <div class="shell">
@@ -2608,6 +2612,7 @@ function renderOrders() {
       <div class="s-line">${escHtml([o.to, o.grade, o.where].filter(Boolean).join(" · "))}</div>
       ${idx >= 0 ? `<div class="o-steps">${steps}</div>` : ""}
       ${o.result ? `<div class="s-line o-res"><b>결과</b> ${escHtml(cut(o.result, 260))}</div>` : ""}
+      ${Array.isArray(o.files) && o.files.length ? `<div class="s-line o-res"><b>📎 첨부 ${o.files.length}개</b> <a class="o-more" onclick="openOrderFull('${id}')">전체 보기에서 보기·받기</a></div>` : ""}
       ${o.question ? `<div class="s-line o-ask"><b>확인 필요</b> ${escHtml(cut(o.question, 260))}</div>` : ""}
       ${handoffBox}
       ${logRows}
@@ -2900,6 +2905,12 @@ async function openOrderFull(id, fromLink) {
       ${o.result ? `<div class="of-sec"><div class="of-label">결과 요약</div><div class="of-md">${mdLite(o.result)}</div></div>` : ""}
       ${o.question ? `<div class="of-sec of-ask"><div class="of-label">확인 필요</div><div class="of-md">${mdLite(o.question)}</div></div>` : ""}
       <div class="of-sec" id="ofFile" hidden></div>
+      ${Array.isArray(o.files) && o.files.length ? `<div class="of-sec"><div class="of-label">첨부</div><div id="ofFiles">${o.files.map((f, i) => {
+        const kind = String(f.kind || fileKind(f.path));
+        return kind === "그림"
+          ? `<figure class="of-fig" data-i="${i}"><div class="of-fig-wait">그림 불러오는 중…</div>${f.note ? `<figcaption>${escHtml(f.note)}</figcaption>` : ""}</figure>`
+          : `<button class="btn of-dl" onclick="downloadOrderFile(${i})">⬇ ${escHtml(kind)} 받기 · ${escHtml(f.name || String(f.path).split("/").pop())}</button>${f.note ? `<div class="of-meta">${escHtml(f.note)}</div>` : ""}`;
+      }).join("")}</div></div>` : ""}
       ${logs ? `<div class="of-sec"><div class="of-label">대화</div>${logs}</div>` : ""}
     </div>
     <div class="of-foot">
@@ -2908,10 +2919,36 @@ async function openOrderFull(id, fromLink) {
     </div></div>`;
   box.hidden = false; document.body.classList.add("of-open");
   if (!fromLink) { try { history.pushState({ of: id }, "", "#orders?open=" + encodeURIComponent(id)); } catch (e) {} }
+  (Array.isArray(o.files) ? o.files : []).forEach(async (f, i) => {
+    if (String(f.kind || fileKind(f.path)) !== "그림") return;
+    const fig = box.querySelector(`.of-fig[data-i="${i}"]`); if (!fig) return;
+    try { const url = URL.createObjectURL(await ghRawBlob(f.path)); fig.querySelector(".of-fig-wait").outerHTML = `<img src="${url}" alt="${escHtml(f.note || f.name || "그림")}" />`; }
+    catch (e) { fig.querySelector(".of-fig-wait").textContent = "그림을 불러오지 못했습니다"; }
+  });
   try {
     const f = await ghApi("나의_AI업무/03_결과/TF/" + id + "_결과.md");
     if (f && f.content && fullOpenId === id) { const el = document.getElementById("ofFile"); el.innerHTML = `<div class="of-label">결과 파일</div><div class="of-md">${mdLite(b64decode(f.content))}</div>`; el.hidden = false; el.dataset.raw = b64decode(f.content); }
   } catch (e) {}
+}
+function fileKind(p) {
+  const e = String(p || "").split(".").pop().toLowerCase();
+  return ["svg", "png", "jpg", "jpeg", "webp"].includes(e) ? "그림" : e === "hwpx" || e === "hwp" ? "한글 파일" : ["xlsx", "xls", "csv"].includes(e) ? "엑셀" : e === "pdf" ? "PDF" : e === "docx" ? "워드" : "파일";
+}
+async function ghRawBlob(path) {
+  const res = await fetch("https://api.github.com/repos/" + GH.repo + "/contents/" + ghEnc(path) + "?ref=" + GH.branch, {
+    cache: "no-store", headers: { "Authorization": "Bearer " + ghKey(), "Accept": "application/vnd.github.raw+json", "X-GitHub-Api-Version": "2022-11-28" } });
+  if (!res.ok) throw new Error("github " + res.status);
+  const b = await res.blob();
+  return String(path).toLowerCase().endsWith(".svg") ? new Blob([await b.text()], { type: "image/svg+xml" }) : b;
+}
+async function downloadOrderFile(i) {
+  const o = orders.find(x => x.id === fullOpenId); const f = o && o.files && o.files[i]; if (!f) return;
+  showToast("파일을 받는 중…");
+  try {
+    const url = URL.createObjectURL(await ghRawBlob(f.path));
+    const a = document.createElement("a"); a.href = url; a.download = f.name || String(f.path).split("/").pop();
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 60000);
+  } catch (e) { showToast("파일을 받지 못했습니다. 잠시 뒤 다시 눌러 주세요"); }
 }
 function closeOrderFull(fromPop) {
   const box = document.getElementById("orderFull"); if (box) box.hidden = true;
