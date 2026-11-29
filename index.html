@@ -1360,7 +1360,14 @@
   .o-sub { font-size: 13px; color: var(--text-sub); margin-top: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .o-askbox { display: flex; gap: 6px; margin-top: 8px; } .o-askbox input { flex: 1; min-width: 0; }
   .o-empty { padding: 24px; text-align: center; color: var(--text-muted); border: 1px dashed var(--border); border-radius: 12px; }
-  .of-tools { display: grid; gap: 6px; }</style>
+  .of-tools { display: grid; gap: 6px; }
+  .o-pickbar { display: flex; align-items: center; gap: 6px; margin: 0 0 8px; }
+  .o-pickn { font-size: 13px; color: var(--text-sub); margin-right: auto; }
+  .o-item { position: relative; }
+  .o-item .o-check-box { position: absolute; right: 12px; bottom: 10px; width: 22px; height: 22px; border-radius: 6px; border: 2px solid var(--border); background: var(--bg-panel); display: grid; place-items: center; font-weight: 800; color: #fff; }
+  .o-item.picked { outline: 2px solid var(--f3); }
+  .o-item.picked .o-check-box { background: var(--f3); border-color: var(--f3); }
+  .btn[disabled] { opacity: .45; cursor: not-allowed; }</style>
 </head>
 <body>
 <div class="shell">
@@ -3439,6 +3446,45 @@ openOrderFull = async function (id, fromLink) {
   t.innerHTML = (o.handoff && o.handoff.text ? `<div class="o-handoff-box"><div class="o-handoff-head">📤 ${escHtml(o.handoff.to || "")}에게 전달 요청</div><pre class="o-handoff-pre">${escHtml(o.handoff.text)}</pre></div>` : "")
     + `<div class="action-row"><button class="btn o-mini-btn" onclick="copyOrderHandoff('${escHtml(o.id)}','총사령관')">총사령관용 복사</button><button class="btn o-mini-btn" onclick="copyOrderHandoff('${escHtml(o.id)}','부사령관(구글)')">부사령관용 복사</button><button class="btn o-mini-btn" onclick="closeOrderFull();forwardOrderToForm('${escHtml(o.id)}','${opp}')">${opp === "총사령관" ? "총사령관" : "부사령관"}에게 바로 지시</button></div>`;
   foot.prepend(t);
+};
+// 8) 완료 지시 골라 지우기 (2026-11-29 캡틴 지시). 깃허브에서 지시 파일만 지운다(이력에는 남아 되살릴 수 있음).
+let ORDER_PICK = null;   // null=선택 모드 아님, Set=선택된 지시ID
+async function ghDeleteFile(path, message) {
+  const cur = await ghApi(path); if (!cur || !cur.sha) return false;
+  const res = await fetch("https://api.github.com/repos/" + GH.repo + "/contents/" + ghEnc(path), {
+    method: "DELETE", headers: { "Authorization": "Bearer " + ghKey(), "Accept": "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" },
+    body: JSON.stringify({ message: message + "\n\n(AI 사옥 지휘 앱)", sha: cur.sha, branch: GH.branch }) });
+  return res.ok;
+}
+function togglePickMode() { ORDER_PICK = ORDER_PICK ? null : new Set(); renderOrders(); }
+function pickOrder(id) { if (!ORDER_PICK) return; ORDER_PICK.has(id) ? ORDER_PICK.delete(id) : ORDER_PICK.add(id); renderOrders(); }
+function pickAllDone() { if (!ORDER_PICK) return; const ids = orders.filter(o => orderGroup(o) === "done").map(o => o.id); const all = ids.every(i => ORDER_PICK.has(i)); ids.forEach(i => all ? ORDER_PICK.delete(i) : ORDER_PICK.add(i)); renderOrders(); }
+async function deletePicked() {
+  const ids = ORDER_PICK ? [...ORDER_PICK] : []; if (!ids.length) { showToast("지울 지시를 먼저 골라 주세요"); return; }
+  if (!confirm(`완료된 지시 ${ids.length}건을 지울까요?\n지시함에서 사라지고, 깃허브 이력에는 남습니다(결과 파일·첨부는 그대로).`)) return;
+  showToast("지우는 중…"); const gone = [];
+  for (const id of ids) { try { if (await ghDeleteFile("나의_AI업무/07_지휘/지시/" + id + ".json", "완료 지시 삭제 " + id)) gone.push(id); } catch (e) {} }
+  const ok = gone.length; orders = orders.filter(o => !gone.includes(o.id));  // 지운 것만 화면에서 빼고, 다음 새로고침 때 저장소와 맞춘다
+  ORDER_PICK = null; renderOrders();
+  showToast(ok === ids.length ? `${ok}건을 지웠습니다` : `${ok}건만 지웠습니다. 나머지는 잠시 뒤 다시 시도해 주세요`);
+}
+const _roCompact = renderOrders;
+renderOrders = function () {
+  if (ORDER_FILTER !== "done") ORDER_PICK = null;
+  _roCompact.apply(this, arguments);
+  const list = document.getElementById("orderList"); if (!list || ORDER_FILTER !== "done") { const tb = document.getElementById("orderPickBar"); if (tb) tb.remove(); return; }
+  let bar = document.getElementById("orderPickBar");
+  if (!bar) { bar = document.createElement("div"); bar.id = "orderPickBar"; bar.className = "o-pickbar"; list.before(bar); }
+  bar.innerHTML = ORDER_PICK
+    ? `<button type="button" class="btn" onclick="pickAllDone()">전체 선택</button><span class="o-pickn">${ORDER_PICK.size}건 선택</span><button type="button" class="btn btn-reject" onclick="deletePicked()" ${ORDER_PICK.size ? "" : "disabled"}>선택 삭제</button><button type="button" class="btn" onclick="togglePickMode()">취소</button>`
+    : `<button type="button" class="btn" onclick="togglePickMode()">골라서 지우기</button>`;
+  if (!ORDER_PICK) return;
+  list.querySelectorAll(".o-item").forEach(el => {
+    const id = (el.getAttribute("onclick") || "").match(/openOrderFull\('([^']+)'\)/); if (!id) return;
+    el.setAttribute("onclick", `pickOrder('${id[1]}')`); el.setAttribute("onkeydown", `if(event.key==='Enter')pickOrder('${id[1]}')`);
+    el.classList.toggle("picked", ORDER_PICK.has(id[1])); el.setAttribute("aria-pressed", ORDER_PICK.has(id[1]) ? "true" : "false");
+    el.insertAdjacentHTML("afterbegin", `<span class="o-check-box" aria-hidden="true">${ORDER_PICK.has(id[1]) ? "✓" : ""}</span>`);
+  });
 };
 initApp();
 </script>
