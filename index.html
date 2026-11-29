@@ -1318,7 +1318,11 @@
   html[data-theme="light"] .o-step.on { background: var(--f2-bg); color: var(--f2); border-color: var(--f2); }
   html[data-theme="light"] .o-thread { background: var(--bg-card); }
   html[data-theme="light"] .o-msg { background: #fff; }
-  html[data-theme="light"] .lim-name, html[data-theme="light"] .brand-sub { color: var(--text); }</style>
+  html[data-theme="light"] .lim-name, html[data-theme="light"] .brand-sub { color: var(--text); }
+  /* 넓은 화면: 왼쪽 층 막대 없이 사옥 그림을 넓게(층 버튼만 사용) - 2026-11-29 캡틴 지시 */
+  @media (min-width: 761px) { .tower { display: none !important; } }
+  .side-card #sideStaffList .staff-sub { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+</style>
 </head>
 <body>
 <div class="shell">
@@ -1423,7 +1427,7 @@
               <div class="side-title">📋 결재 대기 <span class="count-pill" id="sideApprovalCount">0건</span></div>
               <button class="side-link" onclick="switchView('desk')">전체 →</button>
             </div>
-            <div class="side-list" id="sideApprovalList" style="max-height: 112px;"></div>
+            <div class="side-list" id="sideApprovalList" style="max-height: 220px;"></div>
           </div>
 
           <!-- Card 2: Alerts -->
@@ -1432,13 +1436,13 @@
               <div class="side-title">🔔 알림 · 최근 기록</div>
               <button class="side-link" onclick="switchView('logs')">기록 →</button>
             </div>
-            <div class="side-list" id="sideAlertList" style="max-height: 92px;"></div>
+            <div class="side-list" id="sideAlertList" style="max-height: 300px;"></div>
           </div>
 
           <!-- Card 3: All 16 Staff Grouped by Team -->
-          <div class="side-card grow">
+          <div class="side-card">
             <div class="side-head">
-              <div class="side-title">👥 직원 목록 <span class="count-pill">17명 · 3개 층</span></div>
+              <div class="side-title">👥 이 층 직원 <span class="count-pill" id="sideStaffCount">6명</span></div>
               <button class="side-link" onclick="switchView('team')">조직도 →</button>
             </div>
             <div class="side-list" id="sideStaffList"></div>
@@ -1890,13 +1894,11 @@ function renderSidebar() {
 
 function renderSidebarStaff() {
   const list = document.getElementById("sideStaffList");
-  list.innerHTML = TEAM_ORDER.map(teamName => {
-    const members = STAFF.filter(s => s.group === teamName);
+  // 지금 보고 있는 층 직원만 짧게 (전체 17명은 조직도) — 2026-11-29 캡틴 지시
+  const onThis = STAFF.filter(onFloor);
+  const cnt = document.getElementById("sideStaffCount"); if (cnt) cnt.textContent = CUR_FLOOR + "층 " + onThis.length + "명";
+  list.innerHTML = [onThis].map(members => {
     return `
-      <div class="team-group-hdr">
-        <span>${teamName}</span>
-        <span class="team-group-cnt">${members.length}명</span>
-      </div>
       ${members.map(s => {
         const avatarHtml = s.seated && s.seat
           ? `<div class="staff-avatar-sm" style="background-image:url('${floorImg(s)}');background-position:${getBustCropPos(s.seat)};"></div>`
@@ -3278,7 +3280,7 @@ function renderTower() {
     + `<div class="tw-more"><button type="button" class="btn o-mini-btn" onclick="switchView('queue')">대기열</button><button type="button" class="btn o-mini-btn" onclick="switchView('logs')">대행기록</button></div>`;
 }
 const _setFloorBase = setFloor;
-setFloor = function (n) { _setFloorBase(n); renderTower(); };
+setFloor = function (n) { _setFloorBase(n); renderTower(); try { renderSidebarStaff(); } catch (e) {} };
 const _renderAllBase = renderAll;
 renderAll = function () { _renderAllBase.apply(this, arguments); renderTower(); };
 setTimeout(renderTower, 0); setInterval(renderTower, 30000);
