@@ -2865,6 +2865,22 @@ async function reloadDashboard(force) {
   } catch (e) {}
 }
 document.addEventListener("visibilitychange", () => { if (!document.hidden) reloadDashboard(false); });
+
+// 2-1) 새로고침(앱 열기) 때 PC에 "사용량 다시 재 줘" 신호. 5분에 한 번까지. PC가 켜져 있으면 1~2분 뒤 막대가 새 값으로 바뀐다.
+const USAGE_REQ = "나의_AI업무/07_지휘/사용량요청.json", USAGE_REQ_KEY = "aiOfficeUsageReq";
+async function requestUsageRefresh() {
+  if (!ghKey()) return;
+  let last = 0; try { last = +localStorage.getItem(USAGE_REQ_KEY) || 0; } catch (e) {}
+  if (Date.now() - last < 5 * 60000) return;
+  try { localStorage.setItem(USAGE_REQ_KEY, String(Date.now())); } catch (e) {}
+  const now = new Date();
+  try {
+    await ghWrite(USAGE_REQ, JSON.stringify({ at: now.toISOString(), atLocal: now.toLocaleString("ko-KR"), by: "앱 새로고침" }, null, 2), "사용량 갱신 요청");
+    showToast("사용량 갱신을 요청했습니다. PC가 켜져 있으면 1~2분 뒤 반영됩니다");
+    [90000, 150000, 240000].forEach(ms => setTimeout(() => reloadDashboard(true), ms));
+  } catch (e) {}
+}
+setTimeout(requestUsageRefresh, 3000);
 setInterval(() => { if (!document.hidden) reloadDashboard(true); }, 120000);
 
 // 3) 지시 전체 보기 팝업 (2026-11-29): 긴 답·결과 파일(03_결과/TF/<지시ID>_결과.md)을 한 화면에서 읽고 복사·답장
