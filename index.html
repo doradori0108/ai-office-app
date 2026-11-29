@@ -1196,7 +1196,9 @@
   .of-fig img { display: block; width: 100%; height: auto; }
   .of-fig figcaption { color: #333; font-size: 12px; margin-top: 6px; text-align: center; }
   .of-fig-wait { color: #555; font-size: 13px; padding: 20px; text-align: center; }
-  .of-dl { display: block; width: 100%; text-align: left; margin: 0 0 6px; border-color: rgba(159, 219, 197, .5) !important; color: #c8efe0 !important; }</style>
+  .of-dl { display: block; width: 100%; text-align: left; margin: 0 0 6px; border-color: rgba(159, 219, 197, .5) !important; color: #c8efe0 !important; }  .of-dl-row { display: flex; gap: 6px; margin: 0 0 6px; }
+  .of-dl-row .of-dl { margin: 0; flex: 1; }
+  .of-dl-row .of-dl-sm { flex: 0 0 48px; text-align: center; }</style>
 </head>
 <body>
 <div class="shell">
@@ -2909,7 +2911,7 @@ async function openOrderFull(id, fromLink) {
         const kind = String(f.kind || fileKind(f.path));
         return kind === "그림"
           ? `<figure class="of-fig" data-i="${i}"><div class="of-fig-wait">그림 불러오는 중…</div>${f.note ? `<figcaption>${escHtml(f.note)}</figcaption>` : ""}</figure>`
-          : `<button class="btn of-dl" onclick="downloadOrderFile(${i})">⬇ ${escHtml(kind)} 받기 · ${escHtml(f.name || String(f.path).split("/").pop())}</button>${f.note ? `<div class="of-meta">${escHtml(f.note)}</div>` : ""}`;
+          : `<div class="of-dl-row"><button class="btn of-dl" onclick="shareOrderFile(${i})">📤 ${escHtml(kind)} 열기 · ${escHtml(f.name || String(f.path).split("/").pop())}</button><button class="btn of-dl of-dl-sm" onclick="downloadOrderFile(${i})" title="내려받기">⬇</button></div>${f.note ? `<div class="of-meta">${escHtml(f.note)}</div>` : ""}`;
       }).join("")}</div></div>` : ""}
       ${logs ? `<div class="of-sec"><div class="of-label">대화</div>${logs}</div>` : ""}
     </div>
@@ -2939,7 +2941,25 @@ async function ghRawBlob(path) {
     cache: "no-store", headers: { "Authorization": "Bearer " + ghKey(), "Accept": "application/vnd.github.raw+json", "X-GitHub-Api-Version": "2022-11-28" } });
   if (!res.ok) throw new Error("github " + res.status);
   const b = await res.blob();
-  return String(path).toLowerCase().endsWith(".svg") ? new Blob([await b.text()], { type: "image/svg+xml" }) : b;
+  // 휴대폰이 파일 종류를 알아보고 알맞은 앱(한컴오피스 등)으로 열도록 정확한 형식을 붙인다
+  return new Blob([await b.arrayBuffer()], { type: fileMime(path) });
+}
+function fileMime(p) {
+  const e = String(p || "").split(".").pop().toLowerCase();
+  return ({ svg: "image/svg+xml", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", webp: "image/webp",
+    hwpx: "application/hwp+zip", hwp: "application/x-hwp", pdf: "application/pdf", csv: "text/csv",
+    xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet", xls: "application/vnd.ms-excel",
+    docx: "application/vnd.openxmlformats-officedocument.wordprocessingml.document" })[e] || "application/octet-stream";
+}
+// 📤 다른 앱으로 열기: 휴대폰 공유 창으로 한컴오피스·엑셀 등을 바로 고른다(지원하지 않으면 내려받기)
+async function shareOrderFile(i) {
+  const o = orders.find(x => x.id === fullOpenId); const f = o && o.files && o.files[i]; if (!f) return;
+  const name = f.name || String(f.path).split("/").pop();
+  try {
+    const file = new File([await ghRawBlob(f.path)], name, { type: fileMime(name) });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) { await navigator.share({ files: [file], title: name }); return; }
+    showToast("이 브라우저는 바로 열기를 지원하지 않아 내려받습니다"); downloadOrderFile(i);
+  } catch (e) { if (e && e.name !== "AbortError") showToast("열지 못했습니다. 내려받기로 받아 주세요"); }
 }
 async function downloadOrderFile(i) {
   const o = orders.find(x => x.id === fullOpenId); const f = o && o.files && o.files[i]; if (!f) return;
