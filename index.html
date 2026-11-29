@@ -2743,6 +2743,7 @@ async function enablePushInner() {
   stepText("알림 장치 준비 중…");
   const reg = await swReady();
   let sub = await reg.pushManager.getSubscription();
+  if (sub && document.getElementById("pushBtn")?.dataset.reset === "1") { try { await sub.unsubscribe(); } catch (e) {} sub = null; }
   stepText("알림 등록 중…");
   if (!sub) sub = await withTimeout(reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64uToBytes(PUSH_PUBLIC_KEY) }), 20000, "알림 등록(구독)");
   const json = sub.toJSON();
@@ -2750,7 +2751,8 @@ async function enablePushInner() {
   const dev = /iPhone|iPad/.test(navigator.userAgent) ? "아이폰" : /Android/.test(navigator.userAgent) ? "안드로이드" : "PC";
   stepText("깃허브에 저장 중…");
   await withTimeout(ghWrite(`${PUSH_DIR}/${id}.json`, JSON.stringify({ device: dev, createdAt: new Date().toISOString(), subscription: json }, null, 2), `알림 구독 등록(${dev})`), 20000, "깃허브 저장");
-  try { localStorage.setItem("aiOfficePush", id); } catch (e) {}
+  let oldId = null; try { oldId = localStorage.getItem("aiOfficePush"); localStorage.setItem("aiOfficePush", id); } catch (e) {}
+  if (oldId && oldId !== id) { try { const cur = await ghApi(`${PUSH_DIR}/${oldId}.json`); if (cur && cur.sha) await ghApi(`${PUSH_DIR}/${oldId}.json`, { method: "DELETE", body: { message: "옛 알림 구독 삭제", sha: cur.sha, branch: GH.branch } }); } catch (e) {} }
   updatePushButton(); showToast("결재 알림을 켰습니다");
 }
 function updatePushButton() {
@@ -2760,8 +2762,10 @@ function updatePushButton() {
 }
 (function addPushButton() {
   const title = document.querySelector(".brand-title"); if (!title || document.getElementById("pushBtn")) return;
-  const b = document.createElement("button"); b.id = "pushBtn"; b.className = "install-btn"; b.type = "button"; b.onclick = enablePush;
+  const b = document.createElement("button"); b.id = "pushBtn"; b.className = "install-btn"; b.type = "button";
+  b.onclick = () => { b.dataset.reset = b.classList.contains("on") ? "1" : "0"; enablePush(); };
   title.appendChild(b); updatePushButton();
+  if ("serviceWorker" in navigator) navigator.serviceWorker.getRegistration().then(r => r && r.pushManager && r.pushManager.getSubscription()).then(s => { if (!s) { try { localStorage.removeItem("aiOfficePush"); } catch (e) {} updatePushButton(); } }).catch(() => {});
 })();
 
 // 1-1) 새로고침해도 보던 화면·탭·스크롤 위치 유지 (2026-11-29 캡틴 지시)
